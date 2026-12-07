@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>English Chunks</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .perspective { perspective: 1000px; }
+    .transform-style-preserve-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .hide-ja .ja { display: none; }
+    :root{color-scheme:light}
+    body{background:#f8fafc;color:#1e293b;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+    header.sticky{top:env(safe-area-inset-top,0px)}
+    body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:50;background:#fff}
+  </style>
+</head>
+<body>
+<div class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2 min-w-0">
+        <span class="text-2xl" id="appIcon">🗽</span>
+        <div class="min-w-0">
+          <h1 class="text-lg font-bold text-slate-900 leading-tight" id="appTitle">Native Chunks 40</h1>
+          <p class="text-xs text-slate-500" id="appSub">ネイティブが使い倒す最強構文30選＋10</p>
+        </div>
+      </div>
+      <div class="flex bg-slate-100 rounded-lg p-0.5 text-xs font-bold order-last sm:order-none" role="group" aria-label="学習モード">
+        <button id="mode-daily" onclick="setMode('daily')" class="px-2.5 py-1 rounded-md">☕ 日常</button>
+        <button id="mode-business" onclick="setMode('business')" class="px-2.5 py-1 rounded-md">💼 ビジネス</button>
+        <button id="mode-academic" onclick="setMode('academic')" class="px-2.5 py-1 rounded-md">🎓 学会</button>
+      </div>
+      <!-- Progress Bar Mini -->
+      <div class="flex items-center space-x-3">
+        <div class="text-right hidden sm:block">
+          <div class="text-xs text-slate-500">習得進捗</div>
+          <div class="text-sm font-bold text-brand-600" id="headerProgressText">0 / 40 (0%)</div>
+        </div>
+        <div class="w-20 sm:w-28 bg-slate-200 rounded-full h-2.5 overflow-hidden">
+          <div id="headerProgressBar" class="bg-brand-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <button onclick="openSettings()" title="設定（APIキー・音声）" aria-label="設定" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 text-lg leading-none">⚙️</button>
+      </div>
+    </div>
+    
+    <!-- Tab Navigation -->
+    <div class="max-w-5xl mx-auto px-4 flex gap-5 border-t border-slate-100 text-sm font-medium overflow-x-auto whitespace-nowrap">
+      <button onclick="switchTab('list')" id="tab-list" class="py-2.5 border-b-2 border-brand-500 text-brand-600 font-bold flex items-center gap-1.5">
+        📚 構文一覧
+      </button>
+      <button onclick="switchTab('flashcard')" id="tab-flashcard" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+        🗂️ フラッシュカード
+      </button>
+      <button onclick="switchTab('quiz')" id="tab-quiz" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+        🎯 穴埋めクイズ
+      </button>
+      <button onclick="switchTab('dialog')" id="tab-dialog" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+        💬 会話生成
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-5xl mx-auto px-4 pt-6 pb-28 flex-1 w-full">
+
+    <!-- TAB 1: LIST VIEW -->
+    <section id="view-list" class="space-y-6">
+      <!-- Search & Filters -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div class="relative w-full sm:w-72">
+          <input type="text" id="searchInput" placeholder="英語や日本語で検索..." oninput="renderList()"
+            class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <span class="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
+        </div>
+        <!-- Part Filter Pills -->
+        <div class="flex flex-wrap gap-1.5 w-full sm:w-auto" id="partFilters">
+          <button onclick="setFilter(0)" class="filter-btn active px-3 py-1 text-xs rounded-full bg-brand-600 text-white font-medium" data-part="0">すべて</button>
+          <button onclick="setFilter(1)" class="filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium" data-part="1">①断定を避ける</button>
+          <button onclick="setFilter(2)" class="filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium" data-part="2">②自分を語る</button>
+          <button onclick="setFilter(3)" class="filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium" data-part="3">③感情を伝える</button>
+          <button onclick="setFilter(4)" class="filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium" data-part="4">④会話を広げる</button>
+          <button onclick="setFilter(5)" class="filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium" data-part="5">⑤差がつく表現</button>
+          <button onclick="setFilter(6)" class="filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium" data-part="6">⑥プラス10</button>
+        </div>
+      </div>
+
+      <!-- Card Grid -->
+      <div id="cardGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Injected via JavaScript -->
+      </div>
+    </section>
+
+    <!-- TAB 2: FLASHCARD VIEW -->
+    <section id="view-flashcard" class="hidden flex flex-col items-center justify-center py-6">
+      <div class="w-full max-w-lg">
+        <div class="flex justify-between items-center text-xs font-semibold text-slate-500 mb-2 px-1">
+          <span id="fcCounter">Card 1 / 40</span>
+          <span id="fcPartTag" class="bg-slate-100 px-2 py-0.5 rounded text-slate-600">Part 1</span>
+        </div>
+
+        <!-- Flip Card -->
+        <div id="flipCard" onclick="toggleCardFlip()" class="perspective cursor-pointer select-none">
+          <div id="cardInner" class="relative w-full h-[30rem] rounded-2xl p-6 shadow-md border border-slate-200 bg-white transition-transform duration-500 transform-style-preserve-3d flex flex-col justify-between">
+            
+            <!-- FRONT -->
+            <div class="absolute inset-0 p-6 backface-hidden flex flex-col justify-between rounded-2xl bg-white">
+              <div class="flex justify-between items-start">
+                <span class="text-xs font-bold text-brand-600 uppercase tracking-wider">構文 No.<span id="fcNumber">1</span></span>
+                <span class="text-xs text-slate-400">タップで答えを見る 🔄</span>
+              </div>
+              <div class="text-center my-auto">
+                <div class="text-xs text-slate-500 mb-1">日本語の意味</div>
+                <div id="fcFrontMeaning" class="text-2xl font-bold text-slate-900">～だと思うけどね</div>
+              </div>
+              <div class="text-center text-xs text-slate-400">
+                ネイティブなら英語でどう言う？
+              </div>
+            </div>
+
+            <!-- BACK -->
+            <div class="absolute inset-0 p-5 backface-hidden rotate-y-180 flex flex-col justify-between gap-2 rounded-2xl bg-brand-50 border-2 border-brand-500 overflow-y-auto">
+              <div class="flex justify-between items-start">
+                <span class="text-xs font-bold text-brand-700">構文・例文</span>
+                <button onclick="event.stopPropagation(); speakCurrentFc();" class="text-brand-700 hover:text-brand-900 bg-white p-1.5 rounded-full shadow-sm text-sm">
+                  🔊 音声
+                </button>
+              </div>
+              <div class="my-auto space-y-2">
+                <div id="fcBackPattern" class="text-2xl font-extrabold text-slate-900">I'd say ~</div>
+                <div class="bg-white/80 p-3 rounded-lg border border-brand-200 text-left">
+                  <div id="fcBackExEn" class="text-sm font-semibold text-slate-800">I'd say 80% of the time, I'm working from home.</div>
+                  <div id="fcBackExJa" class="text-xs text-slate-600 mt-1">大体80%の時間は家で仕事をしていると思います。</div>
+                </div>
+                <div id="fcBackMore" class="space-y-2"></div>
+                <p id="fcBackNote" class="text-xs text-slate-600 italic">💡 断定を避けて個人的な見積もりを伝える感覚。</p>
+              </div>
+              <div class="text-center text-xs text-brand-600 font-medium">タップで表に戻る 🔄</div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex items-center justify-between mt-6 gap-3">
+          <button onclick="prevFc()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-300">
+            ← 前へ
+          </button>
+          <div class="flex gap-2">
+            <button onclick="markFcMastered(false)" class="px-4 py-2 border border-slate-300 text-slate-600 rounded-xl text-sm font-semibold hover:bg-slate-100">
+              まだ ❌
+            </button>
+            <button onclick="markFcMastered(true)" class="px-5 py-2 bg-brand-600 text-white rounded-xl text-sm font-semibold hover:bg-brand-700 shadow-sm">
+              覚えた！ ✔️
+            </button>
+          </div>
+          <button onclick="nextFc()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-300">
+            次へ →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QUIZ VIEW -->
+    <section id="view-quiz" class="hidden flex flex-col items-center justify-center py-6">
+      <div class="w-full max-w-lg bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        
+        <!-- Quiz Header -->
+        <div class="flex justify-between items-center pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <span class="text-xs font-bold text-brand-600 uppercase">Quiz Mode</span>
+            <div class="text-sm font-bold text-slate-900" id="quizQuestionCount">問 1 / 10</div>
+          </div>
+          <div class="text-right">
+            <span class="text-xs text-slate-400">Score</span>
+            <div class="text-lg font-black text-brand-600" id="quizScoreText">0 pt</div>
+          </div>
+        </div>
+
+        <!-- Question Body -->
+        <div id="quizBody" class="space-y-4">
+          <div>
+            <span id="quizPartBadge" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">Part 1</span>
+            <p id="quizPromptJa" class="text-base font-bold text-slate-900 mt-2">
+              日本語に合うように空欄に入る構文を選んでください。
+            </p>
+            <p id="quizSentenceJa" class="text-sm text-slate-600 mt-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+              「大体80%の時間は家で仕事をしていると思います。」
+            </p>
+          </div>
+
+          <!-- Fill in the blank sentence -->
+          <div class="p-4 bg-slate-900 text-white rounded-xl font-mono text-sm leading-relaxed" id="quizSentenceEn">
+            <span class="text-brand-400 font-bold underline">[ ? ]</span> 80% of the time, I'm working from home.
+          </div>
+
+          <!-- 4 Options -->
+          <div id="quizOptions" class="grid grid-cols-1 gap-2.5 pt-2">
+            <!-- Injected via JS -->
+          </div>
+
+          <!-- Explanation box (hidden until answered) -->
+          <div id="quizFeedback" class="hidden p-4 rounded-xl border text-sm mt-3 space-y-2">
+            <div id="quizFeedbackTitle" class="font-bold flex items-center gap-1.5"></div>
+            <div id="quizFeedbackNote" class="text-xs text-slate-600 leading-relaxed"></div>
+            <div class="flex justify-end pt-1">
+              <button onclick="nextQuizQuestion()" class="px-4 py-1.5 bg-slate-900 text-white text-xs font-bold rounded-lg hover:bg-slate-800">
+                次の問題へ ➔
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz Result Screen (Hidden) -->
+        <div id="quizResult" class="hidden text-center py-8 space-y-4">
+          <div class="text-5xl">🎉</div>
+          <h2 class="text-2xl font-bold text-slate-900">クイズ終了！</h2>
+          <p class="text-slate-600 text-sm">あなたのスコアは</p>
+          <div class="text-4xl font-extrabold text-brand-600" id="quizFinalScore">8 / 10</div>
+          <p class="text-xs text-slate-500" id="quizFinalMsg">素晴らしい！ネイティブの感覚がしっかり身についています。</p>
+          <div class="pt-4">
+            <button onclick="startQuiz()" class="px-6 py-2.5 bg-brand-600 text-white font-bold rounded-xl text-sm hover:bg-brand-700 shadow">
+              もう一度挑戦する 🔄
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 4: DIALOG GENERATOR -->
+    <section id="view-dialog" class="hidden">
+      <div class="max-w-2xl mx-auto space-y-4">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-base font-bold text-slate-900">使う構文 <span id="dlgCount" class="text-brand-600"></span></h2>
+            <div class="flex gap-2">
+              <button onclick="pickRandom(3)" class="px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium">🎲 おまかせで3つ</button>
+              <button onclick="switchTab('list')" class="px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium">＋ 一覧から選ぶ</button>
+            </div>
+          </div>
+          <div id="dlgChips" class="flex flex-wrap gap-1.5"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="sm:col-span-3 text-xs font-semibold text-slate-600 space-y-1 block">シーン（空欄ならおまかせ）
+              <input id="dlgScene" type="text" placeholder="例：カフェで同僚と週末の予定を話す" class="w-full mt-1 px-3 py-2 text-sm font-normal rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+            <label class="text-xs font-semibold text-slate-600 block">長さ
+              <select id="dlgLength" class="w-full mt-1 px-2 py-2 text-sm font-normal rounded-lg border border-slate-300 bg-white">
+                <option value="6">短め（6往復前後）</option>
+                <option value="10" selected>標準（10行前後）</option>
+                <option value="14">長め（14行前後）</option>
+              </select>
+            </label>
+            <label class="text-xs font-semibold text-slate-600 block">レベル
+              <select id="dlgLevel" class="w-full mt-1 px-2 py-2 text-sm font-normal rounded-lg border border-slate-300 bg-white">
+                <option value="beginner">初級（やさしい語彙）</option>
+                <option value="intermediate" selected>中級（自然な会話）</option>
+                <option value="advanced">上級（ネイティブの速さ）</option>
+              </select>
+            </label>
+            <div class="flex items-end gap-2">
+              <button id="dlgGenerate" onclick="generateDialog()" class="flex-1 px-4 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-bold hover:bg-brand-700 shadow-sm disabled:opacity-50">💬 会話を生成</button>
+              <button id="dlgStop" onclick="stopGenerate()" class="hidden px-3 py-2.5 bg-slate-200 text-slate-700 rounded-xl text-sm font-bold">停止</button>
+            </div>
+          </div>
+          <p id="dlgEngine" class="text-xs text-slate-400"></p>
+        </div>
+        <div id="dlgResult"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Selection bar -->
+  <div id="selBar" class="hidden fixed left-0 right-0 bottom-0 z-30 bg-slate-900 text-white" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+    <div class="max-w-5xl mx-auto py-3 flex items-center justify-between gap-3" style="padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));">
+      <div class="text-sm min-w-0"><span class="font-bold" id="selBarCount">0</span> 個選択中 <button onclick="clearSelection()" class="ml-2 text-xs text-slate-400 hover:text-white underline">解除</button></div>
+      <button onclick="switchTab('dialog')" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 rounded-xl text-sm font-bold whitespace-nowrap">💬 この構文で会話を作る →</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-50 max-w-sm w-[calc(100%-32px)] bg-slate-800 text-white text-xs px-4 py-3 rounded-xl shadow-lg"></div>
+
+  <!-- Settings modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeSettings()">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto p-5 space-y-5" role="dialog" aria-labelledby="settingsTitle" style="padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));">
+      <div class="flex items-center justify-between">
+        <h2 id="settingsTitle" class="text-lg font-bold text-slate-900">⚙️ 設定</h2>
+        <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="閉じる">×</button>
+      </div>
+
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-bold text-slate-900 mb-1">会話の生成</legend>
+        <label class="flex items-start gap-2 text-sm"><input type="radio" name="genEngine" id="genEngineClaude" value="claude" class="mt-1"> <span><b>アプリ内のClaude</b>（APIキー不要・おすすめ）<br><span class="text-xs text-slate-500">アーティファクトとして開いている時に使えます。初回に利用許可を確認されます。</span></span></label>
+        <label class="flex items-start gap-2 text-sm"><input type="radio" name="genEngine" id="genEngineApi" value="anthropic" class="mt-1"> <span><b>自分のAnthropic APIキー</b></span></label>
+        <div class="pl-6 space-y-2">
+          <input id="setAnthropicKey" type="password" autocomplete="off" placeholder="sk-ant-..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
+          <input id="setAnthropicModel" type="text" placeholder="claude-sonnet-5-5" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
+        </div>
+      </fieldset>
+
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-bold text-slate-900 mb-1">音声</legend>
+        <label class="flex items-center gap-2 text-sm"><input type="radio" name="ttsEngine" id="ttsBrowser" value="browser"> <span><b>ブラウザ音声</b>（無料）</span></label>
+        <label class="flex items-center gap-2 text-sm"><input type="radio" name="ttsEngine" id="ttsEleven" value="elevenlabs"> <span><b>ElevenLabs</b>（高品質）</span></label>
+        <div class="pl-6 space-y-2">
+          <input id="setElKey" type="password" autocomplete="off" placeholder="ElevenLabs APIキー" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
+          <div class="space-y-3 pt-1">
+            <div>
+              <label for="setElVoiceASel" class="text-xs font-semibold text-sky-800">話者A の声</label>
+              <div class="flex gap-2 mt-1">
+                <select id="setElVoiceASel" onchange="onVoiceSel('A')" class="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-lg border border-slate-300 bg-white"></select>
+                <button onclick="previewVoice('A')" title="試聴" aria-label="話者Aの声を試聴" class="px-3 py-1.5 text-xs rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-bold">▶ 試聴</button>
+              </div>
+              <input id="setElVoiceA" type="text" placeholder="Voice IDを入力" class="hidden w-full mt-1.5 px-2 py-1.5 text-xs rounded-lg border border-slate-300 font-mono">
+            </div>
+            <div>
+              <label for="setElVoiceBSel" class="text-xs font-semibold text-amber-800">話者B の声</label>
+              <div class="flex gap-2 mt-1">
+                <select id="setElVoiceBSel" onchange="onVoiceSel('B')" class="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-lg border border-slate-300 bg-white"></select>
+                <button onclick="previewVoice('B')" title="試聴" aria-label="話者Bの声を試聴" class="px-3 py-1.5 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">▶ 試聴</button>
+              </div>
+              <input id="setElVoiceB" type="text" placeholder="Voice IDを入力" class="hidden w-full mt-1.5 px-2 py-1.5 text-xs rounded-lg border border-slate-300 font-mono">
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="fetchVoices()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔄 アカウントの声一覧を取得</button>
+              <span id="elVoicesStatus" class="text-xs text-slate-500">自分で作った声やライブラリで追加した声も選べます</span>
+            </div>
+          </div>
+          <label class="text-xs text-slate-500 block">モデル<input id="setElModel" type="text" class="w-full mt-1 px-2 py-1.5 text-xs rounded-lg border border-slate-300 font-mono"></label>
+        </div>
+      </fieldset>
+
+      <div class="text-xs text-slate-500 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
+        APIキーはこのブラウザ内にだけ保存され、他の人には共有されません。<br>
+        アーティファクト上では外部APIへの通信が制限されるため、<b>Anthropic APIキーとElevenLabsは、このページをHTMLファイルとして保存し、ブラウザで直接開いた時に動作</b>します。使えない時は自動でアプリ内Claude／ブラウザ音声に切り替わります。
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="closeSettings()" class="px-4 py-2 text-sm rounded-xl border border-slate-300 font-semibold">キャンセル</button>
+        <button onclick="saveSettings()" class="px-5 py-2 text-sm rounded-xl bg-brand-600 text-white font-bold hover:bg-brand-700">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+    Native English Chunks 40 • 音声とチャンクで覚える日常英会話
+  </footer>
+
+  <script>
+    // 30 Chunks Data directly from the video
+    const dailyData = [
+      // Part 1: 断定を避ける構文
+      {
+        id: 1,
+        part: 1,
+        partName: "① 断定を避ける構文",
+        pattern: "I'd say ~",
+        meaning: "～だと思うけどね",
+        exEn: "I'd say 80% of the time, I'm working from home.",
+        exJa: "大体80%の時間は家で仕事をしていると思います。",
+        note: "I thinkより個人的な「見積もり」や保険をかけるニュアンスで頻出。"
+      },
+      {
+        id: 2,
+        part: 1,
+        partName: "① 断定を避ける構文",
+        pattern: "It depends on ~",
+        meaning: "～によるかな",
+        exEn: "It depends on how much time we have.",
+        exJa: "どれくらい時間があるかによるね。",
+        note: "「依存する」ではなく、即答を避けて「時と場合による」と答える定番構文。"
+      },
+      {
+        id: 3,
+        part: 1,
+        partName: "① 断定を避ける構文",
+        pattern: "...and stuff like that",
+        meaning: "～とかそんな感じのもの",
+        exEn: "We talked about music, movies, and stuff like that.",
+        exJa: "音楽とか映画とかそんな感じのこと話したよ。",
+        note: "文末に置くだけで具体的に言い切らず会話をスムーズにぼかせる魔法の表現。"
+      },
+      {
+        id: 4,
+        part: 1,
+        partName: "① 断定を避ける構文",
+        pattern: "Just because ~ doesn't mean ~",
+        meaning: "～だからといって～とは限らない",
+        exEn: "Just because he's rich doesn't mean he's happy.",
+        exJa: "お金持ちだからって幸せとは限らない。",
+        note: "一面的な思い込みや決めつけをピシャリと否定するときに使う超重要構文。"
+      },
+      {
+        id: 5,
+        part: 1,
+        partName: "① 断定を避ける構文",
+        pattern: "Not necessarily ~",
+        meaning: "必ずしも～とは限らない",
+        exEn: "The most expensive option is not necessarily the best.",
+        exJa: "一番高い選択肢が必ずしも最良とは限らない。",
+        note: "全否定せず、含みを持たせてマイルドに反論する大人の表現。"
+      },
+
+      // Part 2: 自分について語れる構文
+      {
+        id: 6,
+        part: 2,
+        partName: "② 自分について語れる構文",
+        pattern: "I have a ~ brain / body",
+        meaning: "私は～という性格・性質／体質なんだ",
+        exEn: "I have a creative brain. / I have a body that gains weight easily.",
+        exJa: "私はアイデアマンなんだ。／ 私は太りやすい体質です。",
+        note: "自分を客観視して「脳・体がそういう性質なんだ」と語るネイティブ感覚。"
+      },
+      {
+        id: 7,
+        part: 2,
+        partName: "② 自分について語れる構文",
+        pattern: "I was like ~",
+        meaning: "私は～って感じだった",
+        exEn: "I was like, 'What are you saying?'",
+        exJa: "「何言ってんの？」って感じだった。",
+        note: "単なる発言（said）ではなく、当時の表情・リアクション・感情を丸ごと再現する。"
+      },
+      {
+        id: 8,
+        part: 2,
+        partName: "② 自分について語れる構文",
+        pattern: "I can't function without ~",
+        meaning: "～がないとやっていけない",
+        exEn: "I can't function without my morning coffee.",
+        exJa: "朝のコーヒーがないと体が機能しない。",
+        note: "人を機械に例えて「これが無いと動かない」と伝える比喩表現。"
+      },
+      {
+        id: 9,
+        part: 2,
+        partName: "② 自分について語れる構文",
+        pattern: "I used to ~, but now ~",
+        meaning: "以前は～していたけど今は～だ",
+        exEn: "I used to eat meat, but now I'm a vegetarian.",
+        exJa: "昔は肉を食べていたけど、今はベジタリアンです。",
+        note: "過去の習慣と現在を対比して、自分の変化をエピソードとして語れる構文。"
+      },
+      {
+        id: 10,
+        part: 2,
+        partName: "② 自分について語れる構文",
+        pattern: "I'm used to ~ing",
+        meaning: "～することに慣れている",
+        exEn: "I'm used to waking up at 5 AM.",
+        exJa: "毎朝5時に起きるのに慣れている。",
+        note: "be used to + ing。「昔〜していた（used to 原形）」と形が似ているのでチャンクで記憶。"
+      },
+
+      // Part 3: 感情をリアルに伝えられる構文
+      {
+        id: 11,
+        part: 3,
+        partName: "③ 感情をリアルに伝えられる構文",
+        pattern: "I can't wait to ~",
+        meaning: "～するのが楽しみで仕方がない",
+        exEn: "I can't wait for the weekend!",
+        exJa: "週末が楽しみで仕方ない！",
+        note: "look forward toより感情が爆発していてカジュアルに熱量を伝えられる。"
+      },
+      {
+        id: 12,
+        part: 3,
+        partName: "③ 感情をリアルに伝えられる構文",
+        pattern: "I can't stand ~",
+        meaning: "～に耐えられない（大嫌い）",
+        exEn: "I can't stand the heat in summer.",
+        exJa: "夏の暑さに耐えられない。",
+        note: "stand＝耐える。hateの最上級のように「我慢ならないほど嫌」な時に使う。"
+      },
+      {
+        id: 13,
+        part: 3,
+        partName: "③ 感情をリアルに伝えられる構文",
+        pattern: "I don't feel like ~ing",
+        meaning: "～する気分じゃない",
+        exEn: "I don't feel like going out today.",
+        exJa: "今日は外出する気分じゃない。",
+        note: "I don't want to（したくない）より、その瞬間のノリや気乗りしなさを柔らかく表現。"
+      },
+      {
+        id: 14,
+        part: 3,
+        partName: "③ 感情をリアルに伝えられる構文",
+        pattern: "I can't help ~ing",
+        meaning: "どうしても～してしまう",
+        exEn: "I can't help laughing.",
+        exJa: "笑わずにはいられないよ。",
+        note: "ここでのhelpは「避ける・抑える」。感情や行動が抑えきれない時に使う。"
+      },
+      {
+        id: 15,
+        part: 3,
+        partName: "③ 感情をリアルに伝えられる構文",
+        pattern: "It was so (形容詞) that ~",
+        meaning: "めちゃくちゃ～だったから～した",
+        exEn: "It was so good that I couldn't stop eating.",
+        exJa: "美味しすぎて食べるのをやめられなかった。",
+        note: "感情と行動をセットにして、大げさに生き生きと感情を伝えるアメリカ人好みの構文。"
+      },
+
+      // Part 4: 会話を広げられる構文
+      {
+        id: 16,
+        part: 4,
+        partName: "④ 会話を広げられる構文",
+        pattern: "I'm supposed to ~",
+        meaning: "～することになっている（最強の言い訳）",
+        exEn: "I'm supposed to be at the big game.",
+        exJa: "本当は大一番の試合にいなきゃいけないんだよね。",
+        note: "「そういう決まり・予定だからさ」というニュアンスを醸し出し、角を立てず言い訳できる。"
+      },
+      {
+        id: 17,
+        part: 4,
+        partName: "④ 会話を広げられる構文",
+        pattern: "How about + 文?",
+        meaning: "～するのはどう？",
+        exEn: "How about we order pizza tonight?",
+        exJa: "今夜ピザ頼むのはどう？",
+        note: "名詞だけでなく、後ろにそのまま普通の文（主語＋動詞）を置けるカジュアル提案。"
+      },
+      {
+        id: 18,
+        part: 4,
+        partName: "④ 会話を広げられる構文",
+        pattern: "I'm willing to ~",
+        meaning: "～する覚悟がある / 喜んで～する",
+        exEn: "I'm willing to take responsibility.",
+        exJa: "責任を取る覚悟があります。",
+        note: "「もし必要なら喜んでやりますよ」という前向きで頼もしい大人のニュアンス。"
+      },
+      {
+        id: 19,
+        part: 4,
+        partName: "④ 会話を広げられる構文",
+        pattern: "Let me know when ~",
+        meaning: "～する時教えてね",
+        exEn: "Let me know when you're free.",
+        exJa: "暇な時教えてね。",
+        note: "Please tell meよりマイルドで「教えてくれたら嬉しいな」という柔らかい誘い。"
+      },
+      {
+        id: 20,
+        part: 4,
+        partName: "④ 会話を広げられる構文",
+        pattern: "Are you down for ~?",
+        meaning: "～するの乗る？ / やる？",
+        exEn: "Are you down for grabbing dinner later?",
+        exJa: "後でご飯行くけど乗る？",
+        note: "超気軽な誘い文句。乗る側は「I'm down!（乗った！）」と返す。"
+      },
+
+      // Part 5: 一歩差がつく構文
+      {
+        id: 21,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "What I like about ~ is ~",
+        meaning: "～の好きなところはズバリ～だ",
+        exEn: "What I like about this city is the food culture.",
+        exJa: "この街の好きなところはズバリ食文化なんだよ。",
+        note: "特定の「推しポイント」をグッと強調して相手に伝えたい時の構文。"
+      },
+      {
+        id: 22,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "I ended up ~ing",
+        meaning: "結局～することになった",
+        exEn: "I ended up staying home all day.",
+        exJa: "結局1日中家にいることになった。",
+        note: "いろいろ紆余曲折（twists and turns）があった末の結末を語る超頻出表現。"
+      },
+      {
+        id: 23,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "I found it (形容詞) to ~",
+        meaning: "～だと感じる / やってみたら～だった",
+        exEn: "I found it difficult to learn English.",
+        exJa: "英語を学ぶのは難しいと感じた。",
+        note: "I think it's difficultより、実体験を通した客観的な感想として大人っぽく聞こえる。"
+      },
+      {
+        id: 24,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "It takes (時間) to ~",
+        meaning: "～するのに(時間)がかかる",
+        exEn: "It takes 30 minutes to get there.",
+        exJa: "そこに行くのに30分かかる。",
+        note: "「私の時間は〜」と直訳せず、Itを主語にして所要時間をスムーズに伝える。"
+      },
+      {
+        id: 25,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "I gotta ~",
+        meaning: "～しなきゃ（もう行かなきゃ）",
+        exEn: "I gotta go!",
+        exJa: "もう行かなきゃ！",
+        note: "I have toより口語的で「あ、やべ、もう行かなきゃ」という日常の軽いノリに最適。"
+      },
+      {
+        id: 26,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "kind of ~ / sort of ~",
+        meaning: "なんか～ / ちょっと～",
+        exEn: "I'm kind of tired.",
+        exJa: "なんかちょっと疲れたな。",
+        note: "断定を避けて柔らかくぼかすクッション言葉。日本語の「なんか〜」にぴったり。"
+      },
+      {
+        id: 27,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "What's your take?",
+        meaning: "あなたの考え・解釈は？",
+        exEn: "What's your take on this?",
+        exJa: "これについて君はどう捉えた？",
+        note: "What do you think?より知的に「状況をどう分析・解釈した？」と意見を求める大人の表現。"
+      },
+      {
+        id: 28,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "I respect that.",
+        meaning: "それいいね / その考えを尊重するよ",
+        exEn: "You're quitting your job to travel? I respect that.",
+        exJa: "旅行のために仕事辞めるの？その決断アリだね（尊重するよ）。",
+        note: "自分とは違う選択であっても、相手の決断を認めリスペクトするポジティブな相槌。"
+      },
+      {
+        id: 29,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "I'd rather ~ / I'd rather not ~",
+        meaning: "どちらかと言えば～したい／したくない",
+        exEn: "I'd rather stay home tonight.",
+        exJa: "今夜はどちらかというと家にいたいな。",
+        note: "I don't want toのような角を立てず、大人のマイルドさで断ったり意向を伝える。"
+      },
+      {
+        id: 30,
+        part: 5,
+        partName: "⑤ 一歩差がつく構文",
+        pattern: "At the end of the day",
+        meaning: "結局のところ / 最終的には",
+        exEn: "At the end of the day, family is the most important.",
+        exJa: "結局のところ、家族が1番大事だよ。",
+        note: "夕方の意味ではなく、紆余曲折あった会話をビシッとまとめる締めくくりの決め台詞。"
+      },
+      {"id": 31, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "I was gonna ~", "meaning": "～しようと思ってたんだけど", "exEn": "I was gonna call you, but I fell asleep.", "exJa": "電話しようと思ってたんだけど、寝ちゃった。", "note": "going toの口語形。予定変更の言い訳や「言おうとしてた」に使う超頻出表現。", "more": [{"en": "I was gonna say the same thing!", "ja": "同じこと言おうとしてた！"}, {"en": "I was gonna cook, but let's just order in.", "ja": "料理しようと思ってたけど、出前にしよう。"}]},
+      {"id": 32, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "Do you mind if I ~?", "meaning": "～してもいいですか？", "exEn": "Do you mind if I sit here?", "exJa": "ここに座ってもいいですか？", "note": "mind＝気にする。返事の「No, go ahead.（どうぞ）」が許可になる点に注意。", "more": [{"en": "Do you mind if I open the window?", "ja": "窓を開けてもいい？"}, {"en": "Do you mind if I bring a friend?", "ja": "友達を連れて行ってもいい？"}]},
+      {"id": 33, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "I'm thinking of ~ing", "meaning": "～しようかなと思ってる", "exEn": "I'm thinking of changing jobs.", "exJa": "転職しようかなと思ってる。", "note": "I'm going toより確定度が低く、まだ検討中の計画をやわらかく伝える。", "more": [{"en": "I'm thinking of getting a dog.", "ja": "犬を飼おうかなと思ってる。"}, {"en": "We're thinking of going to Hawaii this summer.", "ja": "この夏ハワイに行こうかと考えてるんだ。"}]},
+      {"id": 34, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "It's not like ~", "meaning": "別に～ってわけじゃない", "exEn": "It's not like I hate him. We're just different.", "exJa": "別に彼が嫌いなわけじゃない。合わないだけ。", "note": "相手の誤解を先回りして打ち消す、言い訳や補足の定番。", "more": [{"en": "It's not like it's the end of the world.", "ja": "この世の終わりってわけじゃないし。"}, {"en": "It's not like I'm busy. I just don't want to go.", "ja": "忙しいわけじゃなくて、ただ行きたくないだけ。"}]},
+      {"id": 35, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "That's why ~", "meaning": "だから～なんだ", "exEn": "I missed the train. That's why I was late.", "exJa": "電車に乗り遅れたんだ。だから遅れたの。", "note": "理由を先に言ってから結論をまとめる。Soより「だからなんだよ」という納得感が出る。", "more": [{"en": "He works out every day. That's why he's in such good shape.", "ja": "毎日鍛えてるから、あんなに体が締まってるんだね。"}, {"en": "That's why I love this place.", "ja": "だからこの場所が好きなんだ。"}]},
+      {"id": 36, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "I'm about to ~", "meaning": "ちょうど～するところ", "exEn": "I'm about to leave. Can I call you later?", "exJa": "ちょうど出るところなんだ。後でかけ直していい？", "note": "be about to＝今まさに～しようとしている。直前の状態を伝える。", "more": [{"en": "I was about to call you!", "ja": "ちょうど電話しようとしてたところ！"}, {"en": "The movie is about to start.", "ja": "映画がもうすぐ始まるよ。"}]},
+      {"id": 37, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "Make sure ~", "meaning": "必ず～してね", "exEn": "Make sure you lock the door.", "exJa": "必ず鍵をかけてね。", "note": "念押しの定番。make sure + 文 / make sure to + 動詞 の両方で使える。", "more": [{"en": "Make sure to drink lots of water.", "ja": "水をたくさん飲むようにしてね。"}, {"en": "I'll make sure it's done by Friday.", "ja": "金曜までに必ず終わらせます。"}]},
+      {"id": 38, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "No wonder ~", "meaning": "どうりで～なわけだ", "exEn": "You didn't sleep? No wonder you look tired.", "exJa": "寝てないの？どうりで疲れて見えるわけだ。", "note": "理由がわかって納得した瞬間の一言。単独で「No wonder!」とも言える。", "more": [{"en": "It's 35 degrees today. No wonder I'm sweating.", "ja": "今日35度もあるのか。どうりで汗だくなわけだ。"}, {"en": "He used to be a chef? No wonder his food is so good.", "ja": "彼、元シェフなの？どうりで料理がおいしいわけだ。"}]},
+      {"id": 39, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "I'm into ~", "meaning": "～にハマってる", "exEn": "I'm into cooking these days.", "exJa": "最近料理にハマってる。", "note": "likeより「今ハマってる」熱量が伝わる。人に使うと「気がある」の意味にも。", "more": [{"en": "I'm really into K-pop right now.", "ja": "今K-POPにめっちゃハマってる。"}, {"en": "What kind of music are you into?", "ja": "どんな音楽が好き？"}]},
+      {"id": 40, "part": 6, "partName": "⑥ プラス10・日常の定番", "pattern": "Speaking of ~", "meaning": "～といえば", "exEn": "Speaking of food, have you tried the new ramen place?", "exJa": "食べ物といえば、新しいラーメン屋行った？", "note": "相手の話題を拾って自然に話を広げる。「Speaking of which（そういえば）」も定番。", "more": [{"en": "Speaking of Tom, I saw him yesterday.", "ja": "トムといえば、昨日会ったよ。"}, {"en": "Speaking of which, are you free this weekend?", "ja": "そういえば、今週末空いてる？"}]}
+    ];
+
+    let chunksData = dailyData;
+
+    const businessData = [
+  {
+    "id": 101,
+    "part": 1,
+    "partName": "① 会議・ミーティング",
+    "pattern": "Let's get started.",
+    "meaning": "始めましょう",
+    "exEn": "Thanks for joining, everyone. Let's get started.",
+    "exJa": "みなさん、ご参加ありがとうございます。始めましょう。",
+    "note": "会議の冒頭の定番。Shall we get started?にするとより丁寧。",
+    "more": [
+      {
+        "en": "It's ten o'clock, so let's get started.",
+        "ja": "10時になったので始めましょう。"
+      },
+      {
+        "en": "Shall we get started?",
+        "ja": "始めましょうか？"
+      }
+    ]
+  },
+  {
+    "id": 102,
+    "part": 1,
+    "partName": "① 会議・ミーティング",
+    "pattern": "Could you elaborate on ~?",
+    "meaning": "～について詳しく説明していただけますか",
+    "exEn": "Could you elaborate on that point?",
+    "exJa": "その点について詳しく説明していただけますか？",
+    "note": "explainより「もう少し掘り下げて」というニュアンス。相手の発言を深掘りしたい時に。",
+    "more": [
+      {
+        "en": "Could you elaborate on the timeline?",
+        "ja": "スケジュールについて詳しく教えていただけますか？"
+      },
+      {
+        "en": "Could you elaborate a little more?",
+        "ja": "もう少し詳しくお願いできますか？"
+      }
+    ]
+  },
+  {
+    "id": 103,
+    "part": 1,
+    "partName": "① 会議・ミーティング",
+    "pattern": "I'd like to add ~",
+    "meaning": "～を補足させてください",
+    "exEn": "I'd like to add one thing to what Ken said.",
+    "exJa": "ケンさんの話に一点補足させてください。",
+    "note": "会議で発言に割り込む時のクッション。If I may,を前に付けるとさらに丁寧。",
+    "more": [
+      {
+        "en": "If I may, I'd like to add a quick point.",
+        "ja": "よろしければ、一点だけ補足させてください。"
+      },
+      {
+        "en": "I'd just like to add that the budget is limited.",
+        "ja": "予算が限られている点だけ補足させてください。"
+      }
+    ]
+  },
+  {
+    "id": 104,
+    "part": 1,
+    "partName": "① 会議・ミーティング",
+    "pattern": "Let's circle back to ~",
+    "meaning": "～の件は後でまた話しましょう",
+    "exEn": "Let's circle back to this next week.",
+    "exJa": "この件は来週また話しましょう。",
+    "note": "いったん保留して後で戻る、という意味のビジネス頻出表現。",
+    "more": [
+      {
+        "en": "Can we circle back to the budget issue?",
+        "ja": "予算の件に話を戻してもいいですか？"
+      },
+      {
+        "en": "I'll circle back with you after I check.",
+        "ja": "確認してから改めてご連絡します。"
+      }
+    ]
+  },
+  {
+    "id": 105,
+    "part": 1,
+    "partName": "① 会議・ミーティング",
+    "pattern": "Let's take this offline.",
+    "meaning": "この件は別途話しましょう",
+    "exEn": "This is getting detailed. Let's take this offline.",
+    "exJa": "細かい話になってきたので、この件は別途話しましょう。",
+    "note": "オンラインの意味ではなく「会議の外で個別に」。議論が脱線した時に場を戻せる。",
+    "more": [
+      {
+        "en": "Can we take this offline? We're running out of time.",
+        "ja": "時間がないので、この件は別で話せますか？"
+      },
+      {
+        "en": "Let's take it offline and talk after the meeting.",
+        "ja": "会議の後で個別に話しましょう。"
+      }
+    ]
+  },
+  {
+    "id": 106,
+    "part": 2,
+    "partName": "② 依頼・メール",
+    "pattern": "I was wondering if you could ~",
+    "meaning": "～していただけないでしょうか",
+    "exEn": "I was wondering if you could send me the file.",
+    "exJa": "ファイルを送っていただけないでしょうか。",
+    "note": "過去進行形で控えめにする丁寧な依頼。Can you ~?より柔らかく、上司や取引先にも使える。",
+    "more": [
+      {
+        "en": "I was wondering if you could review my draft.",
+        "ja": "下書きを確認していただけないでしょうか。"
+      },
+      {
+        "en": "I was wondering if we could reschedule.",
+        "ja": "日程を変更できないかと思いまして。"
+      }
+    ]
+  },
+  {
+    "id": 107,
+    "part": 2,
+    "partName": "② 依頼・メール",
+    "pattern": "Would it be possible to ~?",
+    "meaning": "～することは可能でしょうか",
+    "exEn": "Would it be possible to extend the deadline?",
+    "exJa": "締め切りを延ばしていただくことは可能でしょうか？",
+    "note": "相手にYes/Noの余地を残す丁寧な打診。無理なお願いをする時に便利。",
+    "more": [
+      {
+        "en": "Would it be possible to get a discount?",
+        "ja": "割引していただくことは可能でしょうか？"
+      },
+      {
+        "en": "Would it be possible to meet on Thursday instead?",
+        "ja": "代わりに木曜日にお会いすることは可能ですか？"
+      }
+    ]
+  },
+  {
+    "id": 108,
+    "part": 2,
+    "partName": "② 依頼・メール",
+    "pattern": "Please find attached ~",
+    "meaning": "～を添付いたします",
+    "exEn": "Please find attached the latest report.",
+    "exJa": "最新のレポートを添付いたします。",
+    "note": "メールの定番。カジュアルなら I've attached ~ でもOK。",
+    "more": [
+      {
+        "en": "Please find attached the invoice for October.",
+        "ja": "10月分の請求書を添付いたします。"
+      },
+      {
+        "en": "I've attached the slides from today's meeting.",
+        "ja": "本日の会議資料を添付しました。"
+      }
+    ]
+  },
+  {
+    "id": 109,
+    "part": 2,
+    "partName": "② 依頼・メール",
+    "pattern": "I'm following up on ~",
+    "meaning": "～の件でご連絡しました",
+    "exEn": "I'm following up on my email from last week.",
+    "exJa": "先週お送りしたメールの件でご連絡しました。",
+    "note": "返事が来ない時の催促を角を立てずに伝える。Just following up on ~ も頻出。",
+    "more": [
+      {
+        "en": "Just following up on the proposal I sent.",
+        "ja": "お送りした提案書の件、その後いかがでしょうか。"
+      },
+      {
+        "en": "I wanted to follow up on our conversation yesterday.",
+        "ja": "昨日お話しした件でご連絡しました。"
+      }
+    ]
+  },
+  {
+    "id": 110,
+    "part": 2,
+    "partName": "② 依頼・メール",
+    "pattern": "Thank you for your patience.",
+    "meaning": "お待たせしました／ご辛抱いただきありがとうございます",
+    "exEn": "Thank you for your patience. Here is the updated schedule.",
+    "exJa": "お待たせしました。更新したスケジュールをお送りします。",
+    "note": "Sorry for the delayより前向きな印象。待たせた相手への感謝として伝える。",
+    "more": [
+      {
+        "en": "Thank you for your patience while we fix the issue.",
+        "ja": "問題の解決までお待ちいただき、ありがとうございます。"
+      },
+      {
+        "en": "We appreciate your patience.",
+        "ja": "ご理解いただきありがとうございます。"
+      }
+    ]
+  },
+  {
+    "id": 111,
+    "part": 3,
+    "partName": "③ 提案・交渉",
+    "pattern": "What if we ~?",
+    "meaning": "～してみるのはどうでしょう",
+    "exEn": "What if we split the project into two phases?",
+    "exJa": "プロジェクトを2段階に分けてみるのはどうでしょう？",
+    "note": "押し付けずにアイデアを出せる提案の定番。ブレストで多用される。",
+    "more": [
+      {
+        "en": "What if we moved the launch to April?",
+        "ja": "リリースを4月にずらすのはどうでしょう？"
+      },
+      {
+        "en": "What if we asked the client directly?",
+        "ja": "クライアントに直接聞いてみるのはどうでしょう？"
+      }
+    ]
+  },
+  {
+    "id": 112,
+    "part": 3,
+    "partName": "③ 提案・交渉",
+    "pattern": "I see your point, but ~",
+    "meaning": "おっしゃることはわかりますが～",
+    "exEn": "I see your point, but I think the cost is too high.",
+    "exJa": "おっしゃることはわかりますが、コストが高すぎると思います。",
+    "note": "相手の意見を一度受け止めてから反論する。いきなりNoと言わない大人の型。",
+    "more": [
+      {
+        "en": "I see your point, but we need more data.",
+        "ja": "おっしゃることはわかりますが、もっとデータが必要です。"
+      },
+      {
+        "en": "I see where you're coming from, but I disagree.",
+        "ja": "お考えは理解できますが、私は反対です。"
+      }
+    ]
+  },
+  {
+    "id": 113,
+    "part": 3,
+    "partName": "③ 提案・交渉",
+    "pattern": "Would you be open to ~?",
+    "meaning": "～をご検討いただけますか",
+    "exEn": "Would you be open to a short call tomorrow?",
+    "exJa": "明日、少しお電話でお話しできませんか？",
+    "note": "相手の意思を尊重しつつ打診する表現。交渉や新しい提案の切り出しに。",
+    "more": [
+      {
+        "en": "Would you be open to a different approach?",
+        "ja": "別のやり方をご検討いただけますか？"
+      },
+      {
+        "en": "Would you be open to a one-year contract?",
+        "ja": "1年契約をご検討いただけますか？"
+      }
+    ]
+  },
+  {
+    "id": 114,
+    "part": 3,
+    "partName": "③ 提案・交渉",
+    "pattern": "on the same page",
+    "meaning": "認識が一致している",
+    "exEn": "Just to make sure we're on the same page, the deadline is Friday.",
+    "exJa": "認識を合わせておくと、締め切りは金曜日ですね。",
+    "note": "「同じページを見ている」＝認識・理解が揃っている。会議の締めや確認に必須。",
+    "more": [
+      {
+        "en": "Are we all on the same page?",
+        "ja": "全員、認識は合っていますか？"
+      },
+      {
+        "en": "Let's get everyone on the same page before the launch.",
+        "ja": "リリース前に全員の認識を揃えましょう。"
+      }
+    ]
+  },
+  {
+    "id": 115,
+    "part": 3,
+    "partName": "③ 提案・交渉",
+    "pattern": "That works for me.",
+    "meaning": "それで大丈夫です",
+    "exEn": "Let's meet at 3 PM. — That works for me.",
+    "exJa": "15時に会いましょう。 — それで大丈夫です。",
+    "note": "日程や条件への同意の定番。work＝うまくいく、都合がいい。",
+    "more": [
+      {
+        "en": "Does Tuesday work for you?",
+        "ja": "火曜日はご都合いかがですか？"
+      },
+      {
+        "en": "Friday doesn't work for me. How about Monday?",
+        "ja": "金曜は都合が悪いです。月曜はいかがですか？"
+      }
+    ]
+  },
+  {
+    "id": 116,
+    "part": 4,
+    "partName": "④ 確認・報告",
+    "pattern": "Just to clarify, ~",
+    "meaning": "確認ですが～",
+    "exEn": "Just to clarify, do you need the report by today?",
+    "exJa": "確認ですが、レポートは今日までに必要ですか？",
+    "note": "聞き返しや認識確認を失礼なく行える前置き。ミス防止に必須。",
+    "more": [
+      {
+        "en": "Just to clarify, is this the final version?",
+        "ja": "念のため確認ですが、これが最終版ですか？"
+      },
+      {
+        "en": "Just to clarify, who's in charge of this?",
+        "ja": "確認ですが、この担当はどなたですか？"
+      }
+    ]
+  },
+  {
+    "id": 117,
+    "part": 4,
+    "partName": "④ 確認・報告",
+    "pattern": "I'll get back to you ~",
+    "meaning": "折り返しご連絡します",
+    "exEn": "Let me check and I'll get back to you by tomorrow.",
+    "exJa": "確認して、明日までにご連絡します。",
+    "note": "その場で答えられない時の定番。by＋期限を添えると信頼感が上がる。",
+    "more": [
+      {
+        "en": "I'll get back to you as soon as I can.",
+        "ja": "できるだけ早くご連絡します。"
+      },
+      {
+        "en": "Can I get back to you on that?",
+        "ja": "その件は後ほど回答してもいいですか？"
+      }
+    ]
+  },
+  {
+    "id": 118,
+    "part": 4,
+    "partName": "④ 確認・報告",
+    "pattern": "Keep me posted.",
+    "meaning": "進捗を教えてください",
+    "exEn": "Sounds good. Keep me posted.",
+    "exJa": "いいですね。進捗を教えてください。",
+    "note": "Keep me updated.も同じ意味。自分から報告する時は I'll keep you posted.",
+    "more": [
+      {
+        "en": "Please keep me posted on any changes.",
+        "ja": "変更があれば随時教えてください。"
+      },
+      {
+        "en": "I'll keep you posted.",
+        "ja": "随時ご報告します。"
+      }
+    ]
+  },
+  {
+    "id": 119,
+    "part": 4,
+    "partName": "④ 確認・報告",
+    "pattern": "As of now, ~",
+    "meaning": "現時点では～",
+    "exEn": "As of now, we're on schedule.",
+    "exJa": "現時点では予定通り進んでいます。",
+    "note": "状況が変わる可能性を含ませた報告。As of today / As of Mondayなど日付も入れられる。",
+    "more": [
+      {
+        "en": "As of now, there are no updates.",
+        "ja": "現時点では特に進展はありません。"
+      },
+      {
+        "en": "As of today, the price is $50.",
+        "ja": "本日時点で価格は50ドルです。"
+      }
+    ]
+  },
+  {
+    "id": 120,
+    "part": 4,
+    "partName": "④ 確認・報告",
+    "pattern": "Let me know if you have any questions.",
+    "meaning": "ご不明点があればお知らせください",
+    "exEn": "I've shared the document. Let me know if you have any questions.",
+    "exJa": "資料を共有しました。ご不明点があればお知らせください。",
+    "note": "メールや説明の締めの決まり文句。Feel free to reach out ~ も同様に使える。",
+    "more": [
+      {
+        "en": "Feel free to reach out if you have any questions.",
+        "ja": "ご質問があればお気軽にご連絡ください。"
+      },
+      {
+        "en": "Let me know if anything is unclear.",
+        "ja": "わかりにくい点があれば教えてください。"
+      }
+    ]
+  }
+];
+
+    const academicData = [
+  {
+    "id": 201,
+    "part": 1,
+    "partName": "① 発表の導入・構成",
+    "pattern": "Today, I'd like to talk about ~",
+    "meaning": "本日は～についてお話しします",
+    "exEn": "Today, I'd like to talk about our new method for detecting early-stage tumors.",
+    "exJa": "本日は、早期腫瘍を検出する新しい手法についてお話しします。",
+    "note": "発表冒頭の定番。I will talk aboutより柔らかく、聴衆に語りかける印象になる。",
+    "more": [
+      {
+        "en": "Today, I'd like to talk about the role of sleep in memory consolidation.",
+        "ja": "本日は記憶の定着における睡眠の役割についてお話しします。"
+      },
+      {
+        "en": "In this talk, I'll focus on two main questions.",
+        "ja": "この発表では、2つの主要な問いに焦点を当てます。"
+      }
+    ]
+  },
+  {
+    "id": 202,
+    "part": 1,
+    "partName": "① 発表の導入・構成",
+    "pattern": "This work was done in collaboration with ~",
+    "meaning": "本研究は～との共同研究です",
+    "exEn": "This work was done in collaboration with Professor Smith at MIT.",
+    "exJa": "本研究はMITのスミス教授との共同研究です。",
+    "note": "共同研究者への謝意を冒頭か最後に。謝辞スライドでもそのまま使える。",
+    "more": [
+      {
+        "en": "I'd like to thank my co-authors, some of whom are here today.",
+        "ja": "共著者の皆さんに感謝します。何人かは今日この会場にいます。"
+      },
+      {
+        "en": "This project was supported by JSPS KAKENHI.",
+        "ja": "本研究は科研費の支援を受けました。"
+      }
+    ]
+  },
+  {
+    "id": 203,
+    "part": 1,
+    "partName": "① 発表の導入・構成",
+    "pattern": "Let me start by ~ing",
+    "meaning": "まず～から始めます",
+    "exEn": "Let me start by giving you some background.",
+    "exJa": "まず研究の背景からお話しします。",
+    "note": "発表の流れを示す導入表現。聴衆が話についてきやすくなる。",
+    "more": [
+      {
+        "en": "Let me start with a quick overview.",
+        "ja": "まず簡単な概要から始めます。"
+      },
+      {
+        "en": "First, let me briefly explain the motivation.",
+        "ja": "まず、研究の動機を簡単に説明します。"
+      }
+    ]
+  },
+  {
+    "id": 204,
+    "part": 1,
+    "partName": "① 発表の導入・構成",
+    "pattern": "As shown in this figure, ~",
+    "meaning": "この図に示すように～",
+    "exEn": "As shown in this figure, the error rate drops sharply after 100 epochs.",
+    "exJa": "この図に示すように、100エポック以降でエラー率が急激に下がります。",
+    "note": "スライドの図表を指しながら説明する時の必須表現。As you can see ~ も頻出。",
+    "more": [
+      {
+        "en": "As you can see in the table, our model outperforms the baseline.",
+        "ja": "表からわかるように、提案モデルはベースラインを上回っています。"
+      },
+      {
+        "en": "Let me draw your attention to the red line here.",
+        "ja": "こちらの赤い線にご注目ください。"
+      }
+    ]
+  },
+  {
+    "id": 205,
+    "part": 1,
+    "partName": "① 発表の導入・構成",
+    "pattern": "Moving on to ~",
+    "meaning": "次に～に移ります",
+    "exEn": "Moving on to the results, let's look at the first experiment.",
+    "exJa": "結果に移ります。まず1つ目の実験を見てみましょう。",
+    "note": "セクションの切り替えをはっきり伝える。聴衆が今どこにいるかを示せる。",
+    "more": [
+      {
+        "en": "Now, let's turn to the methodology.",
+        "ja": "では、手法の話に移りましょう。"
+      },
+      {
+        "en": "That brings me to my next point.",
+        "ja": "ここで次のポイントに移ります。"
+      }
+    ]
+  },
+  {
+    "id": 206,
+    "part": 2,
+    "partName": "② 結果・考察",
+    "pattern": "Our results suggest that ~",
+    "meaning": "結果から～と示唆されます",
+    "exEn": "Our results suggest that temperature plays a key role.",
+    "exJa": "結果から、温度が重要な役割を果たしていることが示唆されます。",
+    "note": "proveは強すぎるので、学会ではsuggest / indicateで慎重に主張するのが基本。",
+    "more": [
+      {
+        "en": "These findings indicate that the effect is dose-dependent.",
+        "ja": "これらの結果は、効果が用量依存的であることを示しています。"
+      },
+      {
+        "en": "The data strongly support our hypothesis.",
+        "ja": "データは私たちの仮説を強く支持しています。"
+      }
+    ]
+  },
+  {
+    "id": 207,
+    "part": 2,
+    "partName": "② 結果・考察",
+    "pattern": "This is consistent with ~",
+    "meaning": "これは～と一致しています",
+    "exEn": "This is consistent with previous reports by Tanaka et al.",
+    "exJa": "これは田中らの先行報告と一致しています。",
+    "note": "先行研究との関係を示す考察の定番。反対はIn contrast to ~。",
+    "more": [
+      {
+        "en": "In contrast to earlier work, we found no significant difference.",
+        "ja": "先行研究とは対照的に、有意な差は見られませんでした。"
+      },
+      {
+        "en": "This finding is in line with the theoretical prediction.",
+        "ja": "この結果は理論的な予測と合致しています。"
+      }
+    ]
+  },
+  {
+    "id": 208,
+    "part": 2,
+    "partName": "② 結果・考察",
+    "pattern": "One possible explanation is that ~",
+    "meaning": "考えられる説明の一つは～",
+    "exEn": "One possible explanation is that the sample size was too small.",
+    "exJa": "考えられる説明の一つは、サンプルサイズが小さすぎたことです。",
+    "note": "予想外の結果を解釈する時に。断定を避けつつ自分の考えを示せる。",
+    "more": [
+      {
+        "en": "Another possibility is that the sensor was not properly calibrated.",
+        "ja": "別の可能性として、センサーが正しく校正されていなかったことが考えられます。"
+      },
+      {
+        "en": "We speculate that this is due to surface oxidation.",
+        "ja": "これは表面の酸化によるものと推測しています。"
+      }
+    ]
+  },
+  {
+    "id": 209,
+    "part": 2,
+    "partName": "② 結果・考察",
+    "pattern": "One limitation of this study is ~",
+    "meaning": "本研究の限界の一つは～",
+    "exEn": "One limitation of this study is the small sample size.",
+    "exJa": "本研究の限界の一つは、サンプルサイズが小さいことです。",
+    "note": "限界を自分から述べると、質疑で突っ込まれる前に信頼性を示せる。",
+    "more": [
+      {
+        "en": "We acknowledge that our dataset is limited to Japanese speakers.",
+        "ja": "データセットが日本語話者に限られている点は認識しています。"
+      },
+      {
+        "en": "Further research is needed to confirm these results.",
+        "ja": "これらの結果を確かめるには、さらなる研究が必要です。"
+      }
+    ]
+  },
+  {
+    "id": 210,
+    "part": 2,
+    "partName": "② 結果・考察",
+    "pattern": "To sum up, ~",
+    "meaning": "まとめると～",
+    "exEn": "To sum up, our method is faster and more accurate than existing approaches.",
+    "exJa": "まとめると、提案手法は既存手法より高速かつ高精度です。",
+    "note": "結論スライドの書き出し。In conclusion, ~ / The key takeaway is ~ も定番。",
+    "more": [
+      {
+        "en": "In conclusion, we have demonstrated a simple way to reduce noise.",
+        "ja": "結論として、ノイズを減らす簡単な方法を示しました。"
+      },
+      {
+        "en": "The key takeaway is that small design changes can make a big difference.",
+        "ja": "重要なのは、設計の小さな変更が大きな違いを生むということです。"
+      }
+    ]
+  },
+  {
+    "id": 211,
+    "part": 3,
+    "partName": "③ 質疑応答",
+    "pattern": "Thank you for your question.",
+    "meaning": "ご質問ありがとうございます",
+    "exEn": "Thank you for your question. That's a really important point.",
+    "exJa": "ご質問ありがとうございます。とても重要な点です。",
+    "note": "回答前のワンクッション。考える時間を稼ぐ効果もある。",
+    "more": [
+      {
+        "en": "That's a great question.",
+        "ja": "とても良い質問です。"
+      },
+      {
+        "en": "Thank you. I was hoping someone would ask that.",
+        "ja": "ありがとうございます。その質問を待っていました。"
+      }
+    ]
+  },
+  {
+    "id": 212,
+    "part": 3,
+    "partName": "③ 質疑応答",
+    "pattern": "If I understand your question correctly, ~",
+    "meaning": "ご質問の趣旨は～ということでしょうか",
+    "exEn": "If I understand your question correctly, you're asking about the sampling method?",
+    "exJa": "ご質問の趣旨は、サンプリング方法についてということでしょうか？",
+    "note": "質問が聞き取れなかった・自信がない時に、確認してから答えられる。非ネイティブの必須表現。",
+    "more": [
+      {
+        "en": "Sorry, could you repeat the question, please?",
+        "ja": "すみません、もう一度質問をお願いできますか？"
+      },
+      {
+        "en": "Could you rephrase that, please?",
+        "ja": "別の言い方で言い換えていただけますか？"
+      }
+    ]
+  },
+  {
+    "id": 213,
+    "part": 3,
+    "partName": "③ 質疑応答",
+    "pattern": "We haven't looked into ~",
+    "meaning": "～はまだ検討していません",
+    "exEn": "We haven't looked into that yet, but it's a great idea for future work.",
+    "exJa": "その点はまだ検討していませんが、今後の研究にとても良いアイデアです。",
+    "note": "答えられない質問を前向きに受け止める返し方。future workにつなげるのが定石。",
+    "more": [
+      {
+        "en": "That's beyond the scope of this study, but it's an interesting question.",
+        "ja": "本研究の範囲外ですが、興味深いご質問です。"
+      },
+      {
+        "en": "That's something we're planning to investigate next.",
+        "ja": "それはまさに次に調べる予定のことです。"
+      }
+    ]
+  },
+  {
+    "id": 214,
+    "part": 3,
+    "partName": "③ 質疑応答",
+    "pattern": "I'm not entirely sure, but ~",
+    "meaning": "確かではありませんが～",
+    "exEn": "I'm not entirely sure, but I think the effect would be smaller in older patients.",
+    "exJa": "確かではありませんが、高齢の患者では効果が小さくなると思います。",
+    "note": "不確かな点を正直に伝えつつ見解を述べる。後で確認する一言を添えると誠実。",
+    "more": [
+      {
+        "en": "I don't have the data with me, but I'd be happy to discuss it after the session.",
+        "ja": "手元にデータがありませんが、セッション後にぜひお話しさせてください。"
+      },
+      {
+        "en": "I'd have to check, but I believe the p-value was below 0.01.",
+        "ja": "確認が必要ですが、p値は0.01未満だったと思います。"
+      }
+    ]
+  },
+  {
+    "id": 215,
+    "part": 3,
+    "partName": "③ 質疑応答",
+    "pattern": "Can I follow up on ~?",
+    "meaning": "～について追加で質問してもいいですか",
+    "exEn": "Can I follow up on your point about the control group?",
+    "exJa": "対照群についてのお話に関して、追加で質問してもいいですか？",
+    "note": "質問する側の表現。一度目の回答を受けて深掘りしたい時に。",
+    "more": [
+      {
+        "en": "I have a quick question about slide 12.",
+        "ja": "12枚目のスライドについて簡単な質問があります。"
+      },
+      {
+        "en": "Could you say a bit more about how you chose the parameters?",
+        "ja": "パラメータの決め方についてもう少し詳しく教えていただけますか？"
+      }
+    ]
+  },
+  {
+    "id": 216,
+    "part": 4,
+    "partName": "④ 座長・交流",
+    "pattern": "In the interest of time, ~",
+    "meaning": "時間の都合上～",
+    "exEn": "In the interest of time, let's take one last question.",
+    "exJa": "時間の都合上、最後の質問にしましょう。",
+    "note": "座長や発表者が時間を管理する時の丁寧な言い方。",
+    "more": [
+      {
+        "en": "We're running a bit short on time, so I'll skip this slide.",
+        "ja": "少し時間が押しているので、このスライドは飛ばします。"
+      },
+      {
+        "en": "Let's continue the discussion during the coffee break.",
+        "ja": "議論の続きはコーヒーブレイクでお願いします。"
+      }
+    ]
+  },
+  {
+    "id": 217,
+    "part": 4,
+    "partName": "④ 座長・交流",
+    "pattern": "I really enjoyed your talk.",
+    "meaning": "ご発表、大変興味深かったです",
+    "exEn": "I really enjoyed your talk. The visualization was very clear.",
+    "exJa": "ご発表、とても興味深かったです。可視化がとてもわかりやすかったです。",
+    "note": "発表後に話しかける時の第一声。具体的な感想を1つ添えると会話が続く。",
+    "more": [
+      {
+        "en": "Your talk was really inspiring.",
+        "ja": "ご発表にとても刺激を受けました。"
+      },
+      {
+        "en": "I found your approach really interesting.",
+        "ja": "あなたのアプローチがとても興味深かったです。"
+      }
+    ]
+  },
+  {
+    "id": 218,
+    "part": 4,
+    "partName": "④ 座長・交流",
+    "pattern": "I'm working on ~",
+    "meaning": "～の研究をしています",
+    "exEn": "I'm working on machine translation for low-resource languages.",
+    "exJa": "低資源言語の機械翻訳の研究をしています。",
+    "note": "自己紹介で研究テーマを一言で伝える。My research focuses on ~ も定番。",
+    "more": [
+      {
+        "en": "My research focuses on coral reef ecology.",
+        "ja": "私の研究はサンゴ礁の生態に焦点を当てています。"
+      },
+      {
+        "en": "I'm a second-year PhD student at Kyoto University.",
+        "ja": "京都大学の博士課程2年です。"
+      }
+    ]
+  },
+  {
+    "id": 219,
+    "part": 4,
+    "partName": "④ 座長・交流",
+    "pattern": "Would you mind sharing ~?",
+    "meaning": "～を共有していただけますか",
+    "exEn": "Would you mind sharing your slides?",
+    "exJa": "スライドを共有していただけますか？",
+    "note": "資料やコードを依頼する丁寧な表現。返事は No problem / Not at all でOK。",
+    "more": [
+      {
+        "en": "Is the code publicly available?",
+        "ja": "コードは公開されていますか？"
+      },
+      {
+        "en": "Could you send me the preprint?",
+        "ja": "プレプリントを送っていただけますか？"
+      }
+    ]
+  },
+  {
+    "id": 220,
+    "part": 4,
+    "partName": "④ 座長・交流",
+    "pattern": "Let's keep in touch.",
+    "meaning": "今後も連絡を取り合いましょう",
+    "exEn": "It was great talking to you. Let's keep in touch.",
+    "exJa": "お話しできてよかったです。今後も連絡を取り合いましょう。",
+    "note": "会話の締めの定番。共同研究や次の学会につながる一言。",
+    "more": [
+      {
+        "en": "Here's my card. Feel free to email me anytime.",
+        "ja": "名刺をどうぞ。いつでもメールしてください。"
+      },
+      {
+        "en": "Maybe we could collaborate on this someday.",
+        "ja": "いつかこのテーマで共同研究できたらいいですね。"
+      }
+    ]
+  }
+];
+
+    const MODES = {
+      daily: { data: dailyData, title: 'Native Chunks 40', sub: 'ネイティブが使い倒す最強構文30選＋10',
+        parts: { 1: '①断定を避ける', 2: '②自分を語る', 3: '③感情を伝える', 4: '④会話を広げる', 5: '⑤差がつく表現', 6: '⑥プラス10' } },
+      business: { data: businessData, title: 'Business Chunks 20', sub: '会議・メール・交渉で本当に使う20選',
+        parts: { 1: '①会議', 2: '②依頼・メール', 3: '③提案・交渉', 4: '④確認・報告' } },
+      academic: { data: academicData, title: 'Academic Chunks 20', sub: '学会発表・質疑応答・交流で使う20選',
+        parts: { 1: '①発表の導入・構成', 2: '②結果・考察', 3: '③質疑応答', 4: '④座長・交流' } }
+    };
+    let currentMode = 'daily';
+    try { const m = localStorage.getItem('native_chunks_mode'); if (m === 'business' || m === 'academic') currentMode = m; } catch (e) {}
+
+    function setMode(mode) {
+      currentMode = mode;
+      chunksData = MODES[mode].data;
+      try { localStorage.setItem('native_chunks_mode', mode); } catch (e) {}
+      fcIndex = 0;
+      document.getElementById('searchInput').value = '';
+      const m = MODES[mode];
+      document.getElementById('appTitle').innerText = m.title;
+      document.getElementById('appSub').innerText = m.sub;
+      document.getElementById('appIcon').innerText = { daily: '🗽', business: '💼', academic: '🎓' }[mode];
+      document.getElementById('partFilters').innerHTML =
+        `<button onclick="setFilter(0)" data-part="0">すべて</button>` +
+        Object.entries(m.parts).map(([k, v]) => `<button onclick="setFilter(${k})" data-part="${k}">${v}</button>`).join('');
+      ['daily', 'business', 'academic'].forEach(k => {
+        const b = document.getElementById('mode-' + k);
+        b.className = 'px-2.5 py-1 rounded-md transition ' + (k === mode ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-800');
+        b.setAttribute('aria-pressed', k === mode);
+      });
+      updateProgress();
+      setFilter(0);
+      updateSelBar();
+      if (!document.getElementById('view-dialog').classList.contains('hidden')) renderDialogSetup();
+      if (!document.getElementById('view-flashcard').classList.contains('hidden')) renderFlashcard();
+      if (!document.getElementById('view-quiz').classList.contains('hidden')) startQuiz();
+    }
+
+
+    // Additional everyday examples (2 per chunk)
+    const moreExamples = {
+      1: [["How long will it take? — I'd say about an hour.", "どれくらいかかる？ — 1時間くらいかな。"], ["I'd say she's in her thirties.", "彼女は30代だと思うよ。"]],
+      2: [["It depends on the weather.", "天気次第だね。"], ["Are you coming? — It depends on what time I finish work.", "来る？ — 仕事が何時に終わるかによるな。"]],
+      3: [["I need to buy milk, eggs, and stuff like that.", "牛乳とか卵とか、そういうのを買わなきゃ。"], ["I like hiking, camping, and stuff like that.", "ハイキングとかキャンプとか、そういうのが好き。"]],
+      4: [["Just because it's cheap doesn't mean it's bad.", "安いからって悪いとは限らないよ。"], ["Just because I'm quiet doesn't mean I'm angry.", "静かだからって怒ってるわけじゃないよ。"]],
+      5: [["Is it better to go early? — Not necessarily.", "早く行ったほうがいい？ — 必ずしもそうじゃないよ。"], ["Popular restaurants aren't necessarily good.", "人気の店が必ずしもおいしいとは限らない。"]],
+      6: [["I have a morning brain. I can't think at night.", "私は朝型の頭なんだ。夜は頭が回らない。"], ["I have a sensitive body, so spicy food is hard for me.", "敏感な体質だから、辛い物は苦手なんだ。"]],
+      7: [["When I saw the price, I was like, 'No way!'", "値段を見て「ありえない！」って感じだった。"], ["She told me the news and I was like, 'Seriously?'", "その話を聞いて「マジで？」ってなった。"]],
+      8: [["I can't function without eight hours of sleep.", "8時間寝ないと全然ダメなんだ。"], ["I can't function without my phone.", "スマホがないと何もできない。"]],
+      9: [["I used to hate vegetables, but now I love them.", "昔は野菜が大嫌いだったけど、今は大好き。"], ["I used to live in Tokyo, but now I live in Osaka.", "前は東京に住んでたけど、今は大阪に住んでる。"]],
+      10: [["I'm used to driving on the left.", "左側通行の運転には慣れてる。"], ["I'm not used to eating spicy food yet.", "辛い物にはまだ慣れてない。"]],
+      11: [["I can't wait to see you!", "会えるのが待ちきれない！"], ["I can't wait to try that new restaurant.", "あの新しいお店、早く行ってみたい。"]],
+      12: [["I can't stand people who are always late.", "いつも遅刻する人には我慢できない。"], ["I can't stand waiting in long lines.", "長い列に並ぶのは耐えられない。"]],
+      13: [["I don't feel like cooking tonight.", "今夜は料理する気分じゃないな。"], ["I don't feel like talking right now.", "今は話す気分じゃないんだ。"]],
+      14: [["I can't help eating sweets when I'm stressed.", "ストレスがたまると、つい甘い物を食べちゃう。"], ["I can't help thinking about it.", "どうしてもそのことを考えちゃう。"]],
+      15: [["It was so cold that I stayed inside all day.", "寒すぎて一日中家にいた。"], ["The movie was so boring that I fell asleep.", "映画がつまらなすぎて寝ちゃった。"]],
+      16: [["I'm supposed to meet him at 7.", "7時に彼と会うことになってるんだ。"], ["Sorry, I'm supposed to be working right now.", "ごめん、本当は今仕事中なんだよね。"]],
+      17: [["How about we meet at the station?", "駅で待ち合わせるのはどう？"], ["How about I pick you up at six?", "6時に迎えに行くのはどう？"]],
+      18: [["I'm willing to help if you need it.", "必要なら喜んで手伝うよ。"], ["I'm willing to pay more for good quality.", "質が良いなら多めに払ってもいい。"]],
+      19: [["Let me know when you get home.", "家に着いたら教えてね。"], ["Let me know when you're ready to leave.", "出る準備ができたら教えて。"]],
+      20: [["Are you down for karaoke tonight?", "今夜カラオケ行く？"], ["I'm going for coffee. Are you down?", "コーヒー飲みに行くけど、来る？"]],
+      21: [["What I like about her is her honesty.", "彼女の好きなところは正直なところ。"], ["What I like about this job is the people.", "この仕事の好きなところは、一緒に働く人たちだね。"]],
+      22: [["I ended up buying the more expensive one.", "結局、高いほうを買っちゃった。"], ["We ended up talking until 2 AM.", "結局、夜中の2時まで話し込んじゃった。"]],
+      23: [["I found it easy to make friends here.", "ここでは友達を作るのが簡単だった。"], ["I found it hard to sleep last night.", "昨夜はなかなか眠れなかった。"]],
+      24: [["It takes about 10 minutes to walk to the station.", "駅まで歩いて10分くらいかかる。"], ["How long does it take to get to the airport?", "空港までどれくらいかかる？"]],
+      25: [["I gotta finish this report by tomorrow.", "明日までにこのレポートを終わらせなきゃ。"], ["Sorry, I gotta take this call.", "ごめん、この電話に出なきゃ。"]],
+      26: [["This movie is kind of boring.", "この映画、なんかちょっと退屈だな。"], ["I'm sort of busy right now. Can I call you back?", "今ちょっと忙しくて。かけ直していい？"]],
+      27: [["What's your take on the new boss?", "新しい上司のこと、どう思う？"], ["I think it's a good idea. What's your take?", "いい案だと思うけど、君の見方は？"]],
+      28: [["You don't drink? I respect that.", "お酒飲まないんだ？いいと思うよ。"], ["You want to do it your own way? I respect that.", "自分のやり方でやりたいんだね。その考え、尊重するよ。"]],
+      29: [["I'd rather walk than take the bus.", "バスに乗るより歩きたいな。"], ["I'd rather not talk about it.", "その話はあまりしたくないな。"]],
+      30: [["At the end of the day, it's your decision.", "結局のところ、決めるのは君だよ。"], ["At the end of the day, we all want the same thing.", "最終的には、みんな同じことを望んでるんだよ。"]]
+    };
+    chunksData.forEach(c => { if (!c.more) c.more = (moreExamples[c.id] || []).map(([en, ja]) => ({ en, ja })); });
+    function allExamples(item) { return [{ en: item.exEn, ja: item.exJa }, ...item.more]; }
+    function speakEx(id, idx) {
+      const item = chunksData.find(c => c.id === id);
+      const ex = allExamples(item)[idx];
+      if (ex) speakText(ex.en);
+    }
+
+    // Local Storage for Mastered Items
+    let mastered = [];
+    try { mastered = JSON.parse(localStorage.getItem('native_chunks_mastered') || '[]'); } catch(e) {}
+    function saveMastered(){ try { saveMastered(); } catch(e) {} }
+    let currentPartFilter = 0;
+    let fcIndex = 0;
+    let isFlipped = false;
+
+    // Speech Synthesis
+    // ---- Settings ----
+    const SETTINGS_KEY = 'native_chunks_settings';
+    const DEFAULT_SETTINGS = {
+      genEngine: 'claude', anthropicKey: '', anthropicModel: 'claude-sonnet-5-5',
+      tts: 'browser', elKey: '', elVoiceA: '21m00Tcm4TlvDq8ikWAM', elVoiceB: 'pNInz6obpgDQGcFmaJgB', elModel: 'eleven_multilingual_v2'
+    };
+    let settings = { ...DEFAULT_SETTINGS };
+    try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
+
+    function openSettings() {
+      document.getElementById(settings.genEngine === 'anthropic' ? 'genEngineApi' : 'genEngineClaude').checked = true;
+      document.getElementById(settings.tts === 'elevenlabs' ? 'ttsEleven' : 'ttsBrowser').checked = true;
+      document.getElementById('setAnthropicKey').value = settings.anthropicKey;
+      document.getElementById('setAnthropicModel').value = settings.anthropicModel;
+      document.getElementById('setElKey').value = settings.elKey;
+      document.getElementById('setElVoiceA').value = settings.elVoiceA;
+      document.getElementById('setElVoiceB').value = settings.elVoiceB;
+      document.getElementById('setElModel').value = settings.elModel;
+      populateVoiceSelects();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
+    function readSettingsForm() {
+      return {
+        genEngine: document.getElementById('genEngineApi').checked ? 'anthropic' : 'claude',
+        anthropicKey: document.getElementById('setAnthropicKey').value.trim(),
+        anthropicModel: document.getElementById('setAnthropicModel').value.trim() || DEFAULT_SETTINGS.anthropicModel,
+        tts: document.getElementById('ttsEleven').checked ? 'elevenlabs' : 'browser',
+        elKey: document.getElementById('setElKey').value.trim(),
+        elVoiceA: document.getElementById('setElVoiceA').value.trim() || DEFAULT_SETTINGS.elVoiceA,
+        elVoiceB: document.getElementById('setElVoiceB').value.trim() || DEFAULT_SETTINGS.elVoiceB,
+        elModel: document.getElementById('setElModel').value.trim() || DEFAULT_SETTINGS.elModel
+      };
+    }
+    function saveSettings() {
+      settings = readSettingsForm();
+      if (settings.genEngine === 'anthropic' && !settings.anthropicKey) showToast('Anthropic APIキーが空のため、アプリ内Claudeを使います。');
+      if (settings.tts === 'elevenlabs' && !settings.elKey) showToast('ElevenLabsのAPIキーが空のため、ブラウザ音声を使います。');
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+      elWarned = false;
+      closeSettings();
+      updateEngineLabel();
+      if (settings.genEngine !== 'anthropic' || settings.anthropicKey) showToast('設定を保存しました。');
+    }
+    // ElevenLabs voice presets (premade voices) + voices fetched from the user's account
+    const EL_PRESETS = [
+      ['21m00Tcm4TlvDq8ikWAM', 'Rachel', '女性・アメリカ・落ち着いた'],
+      ['EXAVITQu4vr4xnSDxMaL', 'Sarah', '女性・アメリカ・やわらかい'],
+      ['XrExE9yKIg1WjnnlVkGX', 'Matilda', '女性・アメリカ・親しみやすい'],
+      ['FGY2WhTYpPnrIDTdsKH5', 'Laura', '女性・アメリカ・明るい'],
+      ['cgSgspJ2msm6clMCkdW9', 'Jessica', '女性・アメリカ・表情豊か'],
+      ['MF3mGyEYCl7XYWbV9V6O', 'Elli', '女性・アメリカ・若い'],
+      ['pFZP5JQG7iQjIQuC4Bku', 'Lily', '女性・イギリス・上品'],
+      ['Xb7hH8MSUJpSbSDYk0k2', 'Alice', '女性・イギリス・はっきり'],
+      ['XB0fDUnXU5powFXDhCwa', 'Charlotte', '女性・イギリス系・落ち着いた'],
+      ['pNInz6obpgDQGcFmaJgB', 'Adam', '男性・アメリカ・低め'],
+      ['nPczCjzI2devNBz1zQrb', 'Brian', '男性・アメリカ・深みのある'],
+      ['ErXwobaYiN019PkySvjV', 'Antoni', '男性・アメリカ・バランス型'],
+      ['TxGEqnHWrfWFTfGW9XjX', 'Josh', '男性・アメリカ・若い'],
+      ['TX3LPaxmHKxFdv7VOQHJ', 'Liam', '男性・アメリカ・若い'],
+      ['iP95p4xoKVk53GoZ742B', 'Chris', '男性・アメリカ・カジュアル'],
+      ['cjVigY5qzO86Huf0OWal', 'Eric', '男性・アメリカ・フレンドリー'],
+      ['JBFqnCBsd6RMkjVDRZzb', 'George', '男性・イギリス・温かい'],
+      ['onwK4e9ZLuTAKqWW03F9', 'Daniel', '男性・イギリス・ニュース調'],
+      ['N2lVS1w4EtoT3dr4eOWO', 'Callum', '男性・イギリス系・ハスキー'],
+      ['IKne3meq5aSn9XLyUdCD', 'Charlie', '男性・オーストラリア・カジュアル']
+    ];
+    function loadAccountVoices() {
+      try { return JSON.parse(localStorage.getItem('native_chunks_el_voices') || '[]'); } catch (e) { return []; }
+    }
+    let accountVoices = loadAccountVoices();
+
+    function populateVoiceSelects() {
+      ['A', 'B'].forEach(sp => {
+        const sel = document.getElementById('setElVoice' + sp + 'Sel');
+        const input = document.getElementById('setElVoice' + sp);
+        const current = input.value.trim();
+        const presetIds = new Set(EL_PRESETS.map(v => v[0]));
+        const mine = accountVoices.filter(v => !presetIds.has(v.id));
+        let html = '';
+        if (mine.length) {
+          html += '<optgroup label="あなたのアカウント">' + mine.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)}${v.desc ? '（' + escapeHtml(v.desc) + '）' : ''}</option>`).join('') + '</optgroup>';
+        }
+        html += '<optgroup label="定番の声">' + EL_PRESETS.map(([id, name, desc]) => `<option value="${id}">${name}（${desc}）</option>`).join('') + '</optgroup>';
+        html += '<option value="__custom">その他（Voice IDを直接入力）</option>';
+        sel.innerHTML = html;
+        const known = [...sel.options].some(o => o.value === current);
+        sel.value = known ? current : '__custom';
+        input.classList.toggle('hidden', known);
+      });
+    }
+    function onVoiceSel(sp) {
+      const sel = document.getElementById('setElVoice' + sp + 'Sel');
+      const input = document.getElementById('setElVoice' + sp);
+      if (sel.value === '__custom') { input.value = ''; input.classList.remove('hidden'); input.focus(); }
+      else { input.value = sel.value; input.classList.add('hidden'); }
+    }
+    async function fetchVoices() {
+      const key = document.getElementById('setElKey').value.trim();
+      const status = document.getElementById('elVoicesStatus');
+      if (!key) { status.textContent = '先にElevenLabsのAPIキーを入力してください。'; return; }
+      status.textContent = '取得中…';
+      try {
+        let r;
+        try { r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key } }); }
+        catch (e) { throw new Error('接続できません（アーティファクト上では外部通信が制限されます。ローカル用HTMLでお試しください）。'); }
+        if (!r.ok) throw new Error(r.status === 401 ? 'APIキーが正しくありません。' : '取得に失敗しました（エラー ' + r.status + '）。');
+        const j = await r.json();
+        accountVoices = (j.voices || []).map(v => {
+          const l = v.labels || {};
+          return { id: v.voice_id, name: v.name, desc: [l.gender, l.accent, l.age, l.description].filter(Boolean).join(' / ') };
+        });
+        try { localStorage.setItem('native_chunks_el_voices', JSON.stringify(accountVoices)); } catch (e) {}
+        populateVoiceSelects();
+        status.textContent = `${accountVoices.length}件の声を読み込みました。`;
+      } catch (e) {
+        status.textContent = e.message;
+      }
+    }
+    function previewVoice(sp) {
+      const form = readSettingsForm();
+      if (!form.elKey) { showToast('ElevenLabsのAPIキーを入力すると試聴できます。'); return; }
+      const prev = settings;
+      settings = { ...form, tts: 'elevenlabs' };
+      elWarned = false;
+      const line = sp === 'A' ? "Hi! I'd say this is a great way to practice English." : "Sounds good to me. Let me know when you're free!";
+      speakText(line, sp).finally(() => { settings = prev; });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 4500);
+    }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // ---- Speech (browser / ElevenLabs) ----
+    const elCache = new Map();
+    let currentAudio = null;
+    let elWarned = false;
+    function stopAudio() {
+      if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+    function browserSpeak(text, speaker) {
+      return new Promise(resolve => {
+        if (!('speechSynthesis' in window)) return resolve();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US';
+        u.rate = 0.95;
+        const voices = window.speechSynthesis.getVoices().filter(v => /^en(-|_)US/i.test(v.lang));
+        if (voices.length) u.voice = speaker === 'B' && voices.length > 1 ? voices[1] : voices[0];
+        if (speaker === 'B' && voices.length < 2) u.pitch = 0.8;
+        u.onend = resolve; u.onerror = resolve;
+        window.speechSynthesis.speak(u);
+      });
+    }
+    async function elevenTTS(text, speaker) {
+      const voice = speaker === 'B' ? settings.elVoiceB : settings.elVoiceA;
+      const key = voice + '|' + settings.elModel + '|' + text;
+      if (elCache.has(key)) return elCache.get(key);
+      let r;
+      try {
+        r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
+          method: 'POST',
+          headers: { 'xi-api-key': settings.elKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+          body: JSON.stringify({ text, model_id: settings.elModel })
+        });
+      } catch (e) {
+        throw new Error('ElevenLabsに接続できません（アーティファクト上では外部通信が制限されます）。ブラウザ音声で再生します。');
+      }
+      if (!r.ok) {
+        const why = r.status === 401 ? 'APIキーが正しくありません' : r.status === 404 ? 'Voice IDが見つかりません' : r.status === 429 ? '利用上限に達しました' : 'エラー ' + r.status;
+        throw new Error('ElevenLabs: ' + why + '。ブラウザ音声で再生します。');
+      }
+      const url = URL.createObjectURL(await r.blob());
+      elCache.set(key, url);
+      return url;
+    }
+    async function speakText(text, speaker) {
+      stopAudio();
+      if (settings.tts === 'elevenlabs' && settings.elKey) {
+        try {
+          const url = await elevenTTS(text, speaker);
+          const audio = new Audio(url);
+          currentAudio = audio;
+          return await new Promise(resolve => {
+            audio.onended = resolve; audio.onpause = resolve; audio.onerror = resolve;
+            audio.play().catch(resolve);
+          });
+        } catch (e) {
+          if (!elWarned) { showToast(e.message); elWarned = true; }
+        }
+      }
+      return browserSpeak(text, speaker);
+    }
+
+    // Update Overall Progress
+    function updateProgress() {
+      const count = chunksData.filter(c => mastered.includes(c.id)).length;
+      const total = chunksData.length;
+      const pct = Math.round((count / total) * 100);
+      document.getElementById('headerProgressText').innerText = `${count} / ${total} (${pct}%)`;
+      document.getElementById('headerProgressBar').style.width = `${pct}%`;
+    }
+
+    function toggleMastered(id) {
+      if (mastered.includes(id)) {
+        mastered = mastered.filter(mId => mId !== id);
+      } else {
+        mastered.push(id);
+      }
+      saveMastered();
+      updateProgress();
+      renderList();
+    }
+
+    // TAB SWITCHING
+    function switchTab(tab) {
+      ['list', 'flashcard', 'quiz', 'dialog'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        const tabBtn = document.getElementById(`tab-${t}`);
+        tabBtn.classList.remove('border-brand-500', 'text-brand-600', 'font-bold');
+        tabBtn.classList.add('border-transparent', 'text-slate-500');
+      });
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tab}`);
+      activeBtn.classList.add('border-brand-500', 'text-brand-600', 'font-bold');
+      activeBtn.classList.remove('border-transparent', 'text-slate-500');
+
+      if (tab === 'flashcard') renderFlashcard();
+      if (tab === 'quiz') startQuiz();
+      if (tab === 'dialog') renderDialogSetup();
+      currentTab = tab;
+      updateSelBar();
+    }
+
+    // --- LIST VIEW LOGIC ---
+    function setFilter(partNum) {
+      currentPartFilter = partNum;
+      document.querySelectorAll('#partFilters button').forEach(btn => {
+        const p = parseInt(btn.getAttribute('data-part'));
+        if (p === partNum) {
+          btn.className = "filter-btn active px-3 py-1 text-xs rounded-full bg-brand-600 text-white font-medium";
+        } else {
+          btn.className = "filter-btn px-3 py-1 text-xs rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium";
+        }
+      });
+      renderList();
+    }
+
+    function renderList() {
+      const container = document.getElementById('cardGrid');
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+      const filtered = chunksData.filter(item => {
+        const matchesPart = currentPartFilter === 0 || item.part === currentPartFilter;
+        const matchesQuery = item.pattern.toLowerCase().includes(query) ||
+                             item.meaning.includes(query) ||
+                             item.exEn.toLowerCase().includes(query) ||
+                             item.exJa.includes(query);
+        return matchesPart && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm">該当する構文が見つかりませんでした。</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isDone = mastered.includes(item.id);
+        return `
+          <div class="bg-white rounded-xl p-5 border ${isDone ? 'border-brand-300 bg-brand-50/20' : 'border-slate-200'} shadow-sm hover:shadow transition-all flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded ${isDone ? 'bg-brand-100 text-brand-800' : 'bg-slate-100 text-slate-600'}">
+                  ${item.partName}
+                </span>
+                <div class="flex items-center gap-3">
+                  <button onclick="toggleSelect(${item.id})" aria-pressed="${selected.has(item.id)}" class="text-xs font-semibold px-2 py-0.5 rounded-full border ${selected.has(item.id) ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-300 text-slate-500 hover:border-slate-500'}">
+                    ${selected.has(item.id) ? '💬 選択中' : '＋会話に使う'}
+                  </button>
+                  <button onclick="toggleMastered(${item.id})" class="text-xs flex items-center gap-1 font-medium ${isDone ? 'text-brand-600' : 'text-slate-400 hover:text-slate-600'}">
+                    ${isDone ? '✅ 習得済み' : '⬜ 未習得'}
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex items-start justify-between gap-2 mt-1">
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-900">${item.pattern}</h3>
+                  <p class="text-sm font-bold text-brand-700 mt-0.5">${item.meaning}</p>
+                </div>
+                <button onclick="speakText('${item.pattern.replace(/~|\.\.\./g, '')}')" title="発音を聞く" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-slate-100 text-sm">
+                  🔊
+                </button>
+              </div>
+
+              <!-- Examples -->
+              <div class="mt-3.5 bg-slate-50 rounded-lg border border-slate-100 divide-y divide-slate-200">
+                ${allExamples(item).map((ex, i) => `
+                <div class="p-3">
+                  <div class="flex items-start justify-between">
+                    <p class="text-xs font-semibold text-slate-800 leading-relaxed"><span class="text-brand-600 mr-1">${i + 1}.</span>${ex.en}</p>
+                    <button onclick="speakEx(${item.id}, ${i})" title="例文を聞く" class="text-xs text-slate-400 hover:text-slate-700 pl-2">🔊</button>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1 pl-4">${ex.ja}</p>
+                </div>`).join('')}
+              </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-1.5">
+              <span>💡</span> <span>${item.note}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- FLASHCARD LOGIC ---
+    function renderFlashcard() {
+      const item = chunksData[fcIndex];
+      isFlipped = false;
+      document.getElementById('cardInner').classList.remove('rotate-y-180');
+
+      document.getElementById('fcCounter').innerText = `Card ${fcIndex + 1} / ${chunksData.length}`;
+      document.getElementById('fcPartTag').innerText = item.partName;
+      document.getElementById('fcNumber').innerText = item.id;
+      document.getElementById('fcFrontMeaning').innerText = item.meaning;
+
+      document.getElementById('fcBackPattern').innerText = item.pattern;
+      document.getElementById('fcBackExEn').innerText = item.exEn;
+      document.getElementById('fcBackExJa').innerText = item.exJa;
+      document.getElementById('fcBackNote').innerText = `💡 ${item.note}`;
+      document.getElementById('fcBackMore').innerHTML = item.more.map((ex, i) => `
+        <div class="bg-white/60 px-3 py-2 rounded-lg border border-brand-100 text-left flex items-start justify-between gap-2">
+          <div>
+            <div class="text-sm font-semibold text-slate-800">${ex.en}</div>
+            <div class="text-xs text-slate-600 mt-0.5">${ex.ja}</div>
+          </div>
+          <button onclick="event.stopPropagation(); speakEx(${item.id}, ${i + 1});" title="例文を聞く" class="text-xs text-brand-700 shrink-0">🔊</button>
+        </div>`).join('');
+    }
+
+    function toggleCardFlip() {
+      isFlipped = !isFlipped;
+      const inner = document.getElementById('cardInner');
+      if (isFlipped) {
+        inner.classList.add('rotate-y-180');
+      } else {
+        inner.classList.remove('rotate-y-180');
+      }
+    }
+
+    function speakCurrentFc() {
+      const item = chunksData[fcIndex];
+      speakText(`${item.pattern.replace(/~|\.\.\./g, '')}. Example: ${item.exEn}`);
+    }
+
+    function nextFc() {
+      fcIndex = (fcIndex + 1) % chunksData.length;
+      renderFlashcard();
+    }
+
+    function prevFc() {
+      fcIndex = (fcIndex - 1 + chunksData.length) % chunksData.length;
+      renderFlashcard();
+    }
+
+    function markFcMastered(success) {
+      const item = chunksData[fcIndex];
+      if (success) {
+        if (!mastered.includes(item.id)) mastered.push(item.id);
+      } else {
+        mastered = mastered.filter(id => id !== item.id);
+      }
+      saveMastered();
+      updateProgress();
+      nextFc();
+    }
+
+    // --- QUIZ LOGIC ---
+    let quizQuestions = [];
+    let currentQuizIndex = 0;
+    let quizScore = 0;
+
+    function startQuiz() {
+      // Shuffle & pick 10 questions
+      const shuffled = [...chunksData].sort(() => Math.random() - 0.5);
+      quizQuestions = shuffled.slice(0, 10);
+      currentQuizIndex = 0;
+      quizScore = 0;
+
+      document.getElementById('quizBody').classList.remove('hidden');
+      document.getElementById('quizResult').classList.add('hidden');
+      document.getElementById('quizScoreText').innerText = "0 pt";
+
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const q = quizQuestions[currentQuizIndex];
+      document.getElementById('quizQuestionCount').innerText = `問 ${currentQuizIndex + 1} / ${quizQuestions.length}`;
+      document.getElementById('quizPartBadge').innerText = q.partName;
+      document.getElementById('quizSentenceJa').innerText = `「${q.exJa}」`;
+
+      // Mask the chunk pattern in the example
+      let maskedEn = q.exEn;
+      // Simple masking logic based on the pattern key words
+      const keyPattern = q.pattern.split(/~|\(|\+/)[0].replace(/\.\.\./g, '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      maskedEn = maskedEn.replace(new RegExp(keyPattern, 'i'), '<span class="text-brand-400 font-bold underline bg-slate-800 px-2 py-0.5 rounded">[ ? ]</span>');
+      document.getElementById('quizSentenceEn').innerHTML = maskedEn;
+
+      // Generate 4 options (1 correct + 3 wrong)
+      const wrongOptions = chunksData
+        .filter(c => c.id !== q.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map(c => c.pattern);
+
+      const options = [q.pattern, ...wrongOptions].sort(() => Math.random() - 0.5);
+
+      const optContainer = document.getElementById('quizOptions');
+      optContainer.innerHTML = options.map((opt, i) => `
+        <button onclick="handleQuizAnswer('${opt.replace(/'/g, "\\'")}', this)"
+          class="quiz-opt-btn w-full p-3 text-left border border-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition flex items-center justify-between">
+          <span><span class="text-slate-400 mr-2">${String.fromCharCode(65 + i)}.</span> ${opt}</span>
+          <span class="status-icon"></span>
+        </button>
+      `).join('');
+
+      document.getElementById('quizFeedback').classList.add('hidden');
+    }
+
+    function handleQuizAnswer(selectedPattern, btnEl) {
+      const q = quizQuestions[currentQuizIndex];
+      const isCorrect = selectedPattern === q.pattern;
+
+      // Disable all option buttons
+      document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+        btn.disabled = true;
+        btn.classList.add('cursor-not-allowed', 'opacity-60');
+        if (btn.innerText.includes(q.pattern)) {
+          btn.classList.remove('opacity-60');
+          btn.classList.add('border-brand-500', 'bg-brand-50', 'text-brand-900');
+        }
+      });
+
+      const feedback = document.getElementById('quizFeedback');
+      const title = document.getElementById('quizFeedbackTitle');
+      const note = document.getElementById('quizFeedbackNote');
+      feedback.classList.remove('hidden');
+
+      if (isCorrect) {
+        quizScore += 10;
+        document.getElementById('quizScoreText').innerText = `${quizScore} pt`;
+        feedback.className = "p-4 rounded-xl border border-brand-200 bg-brand-50 text-brand-900 text-sm mt-3 space-y-2";
+        title.innerHTML = "<span>🎉 正解！</span>";
+        btnEl.classList.remove('opacity-60');
+      } else {
+        feedback.className = "p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-sm mt-3 space-y-2";
+        title.innerHTML = `<span>❌ 不正解... (正解: ${q.pattern})</span>`;
+        btnEl.classList.remove('opacity-60');
+        btnEl.classList.add('border-rose-400', 'bg-rose-100');
+      }
+
+      note.innerHTML = `<strong>解説:</strong> ${q.note}<br><span class="text-slate-500 text-xs mt-1 block">例文: ${q.exEn}</span>`;
+      speakText(q.exEn);
+    }
+
+    function nextQuizQuestion() {
+      currentQuizIndex++;
+      if (currentQuizIndex < quizQuestions.length) {
+        renderQuizQuestion();
+      } else {
+        // Show result
+        document.getElementById('quizBody').classList.add('hidden');
+        document.getElementById('quizResult').classList.remove('hidden');
+        document.getElementById('quizFinalScore').innerText = `${quizScore / 10} / 10 問正解`;
+      }
+    }
+
+
+    // ---- Selection ----
+    let currentTab = 'list';
+    let selected = new Set();
+    try { selected = new Set(JSON.parse(localStorage.getItem('native_chunks_selected') || '[]')); } catch (e) {}
+    function saveSelected() { try { localStorage.setItem('native_chunks_selected', JSON.stringify([...selected])); } catch (e) {} }
+    function activeSelected() { return chunksData.filter(c => selected.has(c.id)); }
+    function toggleSelect(id) {
+      if (selected.has(id)) selected.delete(id); else selected.add(id);
+      saveSelected(); renderList(); updateSelBar();
+      if (currentTab === 'dialog') renderDialogSetup();
+    }
+    function clearSelection() {
+      chunksData.forEach(c => selected.delete(c.id));
+      saveSelected(); renderList(); updateSelBar();
+      if (currentTab === 'dialog') renderDialogSetup();
+    }
+    function pickRandom(n) {
+      chunksData.forEach(c => selected.delete(c.id));
+      [...chunksData].sort(() => Math.random() - 0.5).slice(0, n).forEach(c => selected.add(c.id));
+      saveSelected(); renderList(); renderDialogSetup();
+    }
+    function updateSelBar() {
+      const n = activeSelected().length;
+      document.getElementById('selBarCount').textContent = n;
+      document.getElementById('selBar').classList.toggle('hidden', n === 0 || currentTab !== 'list');
+    }
+
+    // ---- Dialog generation ----
+    let sampleFn = null;
+    let genCtl = null;
+    let lastDialog = null;
+    (async () => {
+      try { if (window.claude && window.claude.use) sampleFn = await window.claude.use('sample'); } catch (e) { sampleFn = null; }
+      updateEngineLabel();
+    })();
+
+    function updateEngineLabel() {
+      const el = document.getElementById('dlgEngine');
+      if (!el) return;
+      const gen = settings.genEngine === 'anthropic' && settings.anthropicKey ? `Anthropic API（${settings.anthropicModel}）` : (sampleFn ? 'アプリ内のClaude' : 'アプリ内のClaude（このページでは使えません。⚙️設定でAPIキーを入力してください）');
+      const tts = settings.tts === 'elevenlabs' && settings.elKey ? 'ElevenLabs' : 'ブラウザ音声';
+      el.textContent = `生成：${gen} ／ 音声：${tts}`;
+    }
+
+    function renderDialogSetup() {
+      const items = activeSelected();
+      document.getElementById('dlgCount').textContent = items.length ? `（${items.length}個）` : '';
+      const chips = document.getElementById('dlgChips');
+      if (!items.length) {
+        chips.innerHTML = `<p class="text-sm text-slate-500">構文一覧で「＋会話に使う」を押すか、「おまかせで3つ」で選んでください。2〜5個がおすすめです。</p>`;
+      } else {
+        chips.innerHTML = items.map(c => `
+          <span class="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-brand-50 border border-brand-200 text-xs">
+            <b class="text-slate-900">${escapeHtml(c.pattern)}</b><span class="text-slate-500">${escapeHtml(c.meaning)}</span>
+            <button onclick="toggleSelect(${c.id})" aria-label="外す" class="ml-1 w-5 h-5 rounded-full hover:bg-brand-100 text-slate-500">×</button>
+          </span>`).join('');
+      }
+      document.getElementById('dlgGenerate').disabled = items.length === 0;
+      updateEngineLabel();
+    }
+
+    function buildPrompt(items) {
+      const scene = document.getElementById('dlgScene').value.trim();
+      const lines = document.getElementById('dlgLength').value;
+      const level = { beginner: 'beginner (simple, short sentences)', intermediate: 'intermediate (natural everyday speed and vocabulary)', advanced: 'advanced (natural native speed, idioms welcome)' }[document.getElementById('dlgLevel').value];
+      const context = {
+        business: 'a realistic workplace situation (meeting, email follow-up, negotiation, client call, etc.)',
+        academic: 'a realistic academic conference situation (a presenter and an audience member during Q&A, a session chair, or two researchers chatting at a poster session or coffee break); use plausible research topics and keep the academic register',
+        daily: 'a realistic everyday situation between friends, coworkers, or family'
+      }[currentMode];
+      const list = items.map(c => `- id ${c.id}: "${c.pattern}" (${c.meaning})`).join('\n');
+      return `Write a natural spoken English conversation for a Japanese learner of English.
+
+Target chunks — use EVERY one of these at least once, naturally, in the speakers' lines:
+${list}
+
+Setting: ${scene ? scene + ' (the learner described this in Japanese or English)' : context}.
+Level: ${level}.
+Length: about ${lines} lines total, alternating between two speakers A and B.
+Make it sound like real native speech (contractions, short reactions), not a textbook.
+
+Reply with ONLY a JSON object of this shape:
+{"title_ja": "短い日本語タイトル", "scene_ja": "場面の説明（日本語1文）", "speakers": {"A": "name / role", "B": "name / role"}, "lines": [{"speaker": "A", "en": "English line", "ja": "自然な日本語訳", "chunk_ids": [1]}]}
+"chunk_ids" lists the ids of the target chunks used in that line (empty array if none).`;
+    }
+
+    function parseJsonLoose(text) {
+      try { return JSON.parse(text); } catch (e) {}
+      const a = text.indexOf('{'), b = text.lastIndexOf('}');
+      if (a >= 0 && b > a) return JSON.parse(text.slice(a, b + 1));
+      throw new Error('JSONを読み取れませんでした');
+    }
+
+    async function callAnthropic(prompt, signal) {
+      let r;
+      try {
+        r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST', signal,
+          headers: { 'x-api-key': settings.anthropicKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
+          body: JSON.stringify({ model: settings.anthropicModel, max_tokens: 3000, messages: [{ role: 'user', content: prompt }] })
+        });
+      } catch (e) {
+        if (e.name === 'AbortError') throw { code: 'cancelled' };
+        throw { code: 'network', message: 'Anthropic APIに接続できません（アーティファクト上では外部通信が制限されます）。' };
+      }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const why = r.status === 401 ? 'APIキーが正しくありません' : r.status === 404 ? 'モデル名が見つかりません' : r.status === 429 ? '利用上限に達しました' : (j.error && j.error.message) || ('エラー ' + r.status);
+        throw { code: 'api', message: 'Anthropic API: ' + why };
+      }
+      return parseJsonLoose((j.content || []).map(c => c.text || '').join(''));
+    }
+
+    const SAMPLE_ERRORS = {
+      not_granted: 'Claudeの利用が許可されませんでした。⚙️設定でAPIキーを使うこともできます。',
+      sampling_disabled: 'このアカウントではアプリ内Claudeを使えません。',
+      rate_limited: '利用が集中しています。少し時間をおいてもう一度お試しください。',
+      session_expired: 'claude.aiに再ログインしてください。',
+      refused: 'この内容では会話を作れませんでした。シーンを変えてお試しください。',
+      invalid_json: 'うまく生成できませんでした。もう一度お試しください。'
+    };
+
+    function stopGenerate() { if (genCtl) genCtl.abort(); }
+
+    async function generateDialog() {
+      const items = activeSelected();
+      if (!items.length) return;
+      const prompt = buildPrompt(items);
+      const btn = document.getElementById('dlgGenerate');
+      const stop = document.getElementById('dlgStop');
+      const out = document.getElementById('dlgResult');
+      genCtl = new AbortController();
+      btn.disabled = true; btn.textContent = '生成中…'; stop.classList.remove('hidden');
+      out.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-500 animate-pulse">会話を考えています…（10〜40秒ほどかかります）</div>`;
+      try {
+        let data = null;
+        const useApi = settings.genEngine === 'anthropic' && settings.anthropicKey;
+        if (useApi) {
+          try { data = await callAnthropic(prompt, genCtl.signal); }
+          catch (e) {
+            if (e.code === 'network' && sampleFn) { showToast(e.message + 'アプリ内Claudeで生成します。'); }
+            else throw e;
+          }
+        }
+        if (!data) {
+          if (!sampleFn) throw { code: 'unavailable', message: 'このページではアプリ内Claudeを使えません。⚙️設定でAnthropic APIキーを入力してください。' };
+          data = await sampleFn.json(prompt, { signal: genCtl.signal, cache: false });
+        }
+        if (!data || !Array.isArray(data.lines) || !data.lines.length) throw { code: 'invalid_json' };
+        lastDialog = { ...data, items };
+        renderDialog();
+      } catch (e) {
+        if (e && e.code === 'cancelled') { out.innerHTML = ''; }
+        else {
+          const msg = (e && (SAMPLE_ERRORS[e.code] || e.message)) || '生成に失敗しました。もう一度お試しください。';
+          out.innerHTML = `<div class="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl p-4 text-sm">${escapeHtml(msg)}</div>`;
+        }
+      } finally {
+        btn.disabled = activeSelected().length === 0; btn.textContent = '💬 会話を生成'; stop.classList.add('hidden'); genCtl = null;
+      }
+    }
+
+    function chunkKey(c) {
+      return c.pattern.split(/~|\(|\+|\//)[0].replace(/\.\.\./g, '').trim().replace(/[.?!]+$/, '');
+    }
+    function highlightLine(en, ids) {
+      let html = escapeHtml(en);
+      const all = [...MODES.daily.data, ...MODES.business.data, ...MODES.academic.data];
+      (ids || []).forEach(id => {
+        const c = all.find(x => x.id === Number(id));
+        if (!c) return;
+        const key = escapeHtml(chunkKey(c)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (key.length < 2) return;
+        html = html.replace(new RegExp(key, 'i'), m => `<mark class="bg-brand-100 text-brand-900 rounded px-0.5 font-bold">${m}</mark>`);
+      });
+      return html;
+    }
+
+    let playAllToken = 0;
+    async function playAll() {
+      if (!lastDialog) return;
+      const token = ++playAllToken;
+      const lines = lastDialog.lines;
+      for (let i = 0; i < lines.length; i++) {
+        if (token !== playAllToken) return;
+        markPlaying(i);
+        await speakText(String(lines[i].en || ''), lines[i].speaker === 'B' ? 'B' : 'A');
+        await new Promise(r => setTimeout(r, 250));
+      }
+      if (token === playAllToken) markPlaying(-1);
+    }
+    function stopAll() { playAllToken++; stopAudio(); markPlaying(-1); }
+    function playLine(i) {
+      playAllToken++;
+      const l = lastDialog.lines[i];
+      markPlaying(i);
+      speakText(String(l.en || ''), l.speaker === 'B' ? 'B' : 'A').then(() => markPlaying(-1));
+    }
+    function markPlaying(i) {
+      document.querySelectorAll('[data-line]').forEach(el => el.classList.toggle('ring-2', Number(el.dataset.line) === i));
+    }
+    function toggleJa() {
+      document.getElementById('dlgLines').classList.toggle('hide-ja');
+    }
+
+    function renderDialog() {
+      const d = lastDialog;
+      const sp = d.speakers || {};
+      const used = new Set(d.lines.flatMap(l => (l.chunk_ids || []).map(Number)));
+      const missing = d.items.filter(c => !used.has(c.id));
+      document.getElementById('dlgResult').innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 space-y-2">
+            <h3 class="text-lg font-extrabold text-slate-900">${escapeHtml(d.title_ja || '会話')}</h3>
+            <p class="text-sm text-slate-600">${escapeHtml(d.scene_ja || '')}</p>
+            <div class="flex flex-wrap gap-2 text-xs text-slate-500">
+              <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">A：${escapeHtml(sp.A || 'A')}</span>
+              <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">B：${escapeHtml(sp.B || 'B')}</span>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="playAll()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800">▶ 全部再生</button>
+              <button onclick="stopAll()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">■ 停止</button>
+              <button onclick="toggleJa()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">日本語訳 表示/非表示</button>
+              <button onclick="generateDialog()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-brand-50 text-brand-700 border border-brand-200 hover:bg-brand-100">🔄 別の会話を作る</button>
+            </div>
+          </div>
+          <div id="dlgLines" class="p-4 sm:p-5 space-y-3">
+            ${d.lines.map((l, i) => {
+              const isB = l.speaker === 'B';
+              return `
+              <div class="flex ${isB ? 'justify-end' : 'justify-start'}">
+                <div data-line="${i}" class="max-w-[85%] min-w-0 rounded-2xl px-3.5 py-2.5 ring-brand-500 ${isB ? 'bg-amber-50 border border-amber-200 rounded-br-sm' : 'bg-sky-50 border border-sky-200 rounded-bl-sm'}">
+                  <div class="flex items-start gap-2">
+                    <span class="text-[10px] font-black mt-0.5 ${isB ? 'text-amber-700' : 'text-sky-700'}">${isB ? 'B' : 'A'}</span>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm text-slate-900 leading-relaxed">${highlightLine(String(l.en || ''), l.chunk_ids)}</p>
+                      <p class="ja text-xs text-slate-500 mt-1">${escapeHtml(l.ja || '')}</p>
+                    </div>
+                    <button onclick="playLine(${i})" aria-label="この行を再生" class="text-xs text-slate-400 hover:text-slate-800">🔊</button>
+                  </div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 space-y-1">
+            <div class="font-bold text-slate-700">使った構文</div>
+            <div class="flex flex-wrap gap-1.5">${d.items.map(c => `<span class="px-2 py-0.5 rounded-full border ${used.has(c.id) ? 'bg-brand-50 border-brand-200 text-brand-800' : 'bg-white border-slate-200 text-slate-400 line-through'}">${escapeHtml(c.pattern)}</span>`).join('')}</div>
+            ${missing.length ? `<div class="text-slate-400">取り消し線の構文は今回の会話に入りませんでした。「別の会話を作る」で再生成できます。</div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      setMode(currentMode);
+    });
+  </script>
+</div>
+
+</body>
+</html>

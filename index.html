@@ -355,6 +355,28 @@
         </div>
       </fieldset>
 
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-bold text-slate-900 mb-1">学習データの保存</legend>
+        <p class="text-xs text-slate-500 leading-relaxed">習得状況・選んだ構文・設定は、このブラウザに自動で保存されます。別の端末やブラウザに移す時や、控えを残したい時はバックアップファイルを使ってください。</p>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="persistStatus" class="text-xs text-slate-500"></span>
+          <button id="persistBtn" onclick="requestPersist()" class="hidden px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔒 消えないように保護する</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportData()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white hover:bg-slate-800 font-semibold">⬇ バックアップを保存</button>
+          <button onclick="document.getElementById('importFile').click()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">⬆ バックアップから復元</button>
+          <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importData(this)">
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" id="exportKeys"> APIキーもバックアップに含める（ファイルの扱いに注意）</label>
+        <div class="pt-1 text-xs">
+          <button id="resetAsk" onclick="toggleResetConfirm(true)" class="text-rose-600 hover:underline">すべての学習データを消去…</button>
+          <span id="resetConfirm" class="hidden text-rose-700">習得状況・選択・設定・APIキーを消去します。
+            <button onclick="resetData()" class="ml-1 px-2 py-0.5 rounded bg-rose-600 text-white font-semibold">消去する</button>
+            <button onclick="toggleResetConfirm(false)" class="ml-1 px-2 py-0.5 rounded bg-slate-100 font-semibold">やめる</button>
+          </span>
+        </div>
+      </fieldset>
+
       <div class="text-xs text-slate-500 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
         APIキーはこのブラウザ内にだけ保存され、他の人には共有されません。<br>
         アーティファクト上では外部APIへの通信が制限されるため、<b>Anthropic APIキーとElevenLabsは、このページをHTMLファイルとして保存し、ブラウザで直接開いた時に動作</b>します。使えない時は自動でアプリ内Claude／ブラウザ音声に切り替わります。
@@ -1586,7 +1608,7 @@
     // Local Storage for Mastered Items
     let mastered = [];
     try { mastered = JSON.parse(localStorage.getItem('native_chunks_mastered') || '[]'); } catch(e) {}
-    function saveMastered(){ try { saveMastered(); } catch(e) {} }
+    function saveMastered(){ try { localStorage.setItem('native_chunks_mastered', JSON.stringify(mastered)); } catch(e) {} }
     let currentPartFilter = 0;
     let fcIndex = 0;
     let isFlipped = false;
@@ -1611,6 +1633,8 @@
       document.getElementById('setElVoiceB').value = settings.elVoiceB;
       document.getElementById('setElModel').value = settings.elModel;
       populateVoiceSelects();
+      updatePersistStatus();
+      toggleResetConfirm(false);
       document.getElementById('settingsModal').classList.remove('hidden');
     }
     function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
@@ -2328,6 +2352,92 @@ Reply with ONLY a JSON object of this shape:
             ${missing.length ? `<div class="text-slate-400">取り消し線の構文は今回の会話に入りませんでした。「別の会話を作る」で再生成できます。</div>` : ''}
           </div>
         </div>`;
+    }
+
+    // ---- Data backup / restore ----
+    const STORAGE_KEYS = ['native_chunks_mastered', 'native_chunks_mode', 'native_chunks_selected', 'native_chunks_settings', 'native_chunks_el_voices'];
+
+    function exportData() {
+      const data = {};
+      STORAGE_KEYS.forEach(k => {
+        try { const v = localStorage.getItem(k); if (v !== null) data[k] = v; } catch (e) {}
+      });
+      if (!data.native_chunks_settings) data.native_chunks_settings = JSON.stringify(settings);
+      if (!document.getElementById('exportKeys').checked) {
+        try {
+          const st = JSON.parse(data.native_chunks_settings);
+          st.anthropicKey = ''; st.elKey = '';
+          data.native_chunks_settings = JSON.stringify(st);
+        } catch (e) { delete data.native_chunks_settings; }
+      }
+      const payload = { app: 'english-chunks', version: 1, exportedAt: new Date().toISOString(), data };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `english-chunks-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showToast('バックアップファイルを保存しました。');
+    }
+
+    function importData(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        let payload;
+        try { payload = JSON.parse(reader.result); } catch (e) { showToast('ファイルを読み込めませんでした。バックアップのJSONファイルを選んでください。'); return; }
+        if (!payload || payload.app !== 'english-chunks' || typeof payload.data !== 'object' || !payload.data) {
+          showToast('English Chunksのバックアップファイルではありません。'); return;
+        }
+        try {
+          STORAGE_KEYS.forEach(k => {
+            const v = payload.data[k];
+            if (typeof v !== 'string') return;
+            if (k === 'native_chunks_settings') {
+              const incoming = JSON.parse(v);
+              if (!incoming.anthropicKey) incoming.anthropicKey = settings.anthropicKey;
+              if (!incoming.elKey) incoming.elKey = settings.elKey;
+              localStorage.setItem(k, JSON.stringify(incoming));
+            } else if (k === 'native_chunks_mode') {
+              if (MODES[v]) localStorage.setItem(k, v);
+            } else {
+              JSON.parse(v);
+              localStorage.setItem(k, v);
+            }
+          });
+        } catch (e) {
+          showToast('復元できませんでした。ファイルが壊れているか、このブラウザでは保存できません。'); return;
+        }
+        showToast('復元しました。画面を読み込み直します…');
+        setTimeout(() => location.reload(), 800);
+      };
+      reader.readAsText(file);
+    }
+
+    async function updatePersistStatus() {
+      const status = document.getElementById('persistStatus');
+      const btn = document.getElementById('persistBtn');
+      if (!(navigator.storage && navigator.storage.persisted)) { status.textContent = ''; btn.classList.add('hidden'); return; }
+      const persisted = await navigator.storage.persisted().catch(() => false);
+      status.textContent = persisted ? '🔒 ブラウザの空き容量が少なくなっても消えないよう保護されています。' : '未保護：ブラウザの空き容量が少ないと消えることがあります。';
+      btn.classList.toggle('hidden', persisted);
+    }
+    async function requestPersist() {
+      const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist().catch(() => false) : false;
+      showToast(ok ? '学習データを保護しました。' : 'ブラウザが保護を許可しませんでした。念のためバックアップを保存してください。');
+      updatePersistStatus();
+    }
+
+    function toggleResetConfirm(show) {
+      document.getElementById('resetConfirm').classList.toggle('hidden', !show);
+      document.getElementById('resetAsk').classList.toggle('hidden', show);
+    }
+    function resetData() {
+      STORAGE_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+      showToast('すべての学習データを消去しました。');
+      setTimeout(() => location.reload(), 800);
     }
 
     // Initialize App

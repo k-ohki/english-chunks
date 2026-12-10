@@ -384,6 +384,27 @@
         </div>
       </fieldset>
 
+      <details id="diagPanel" class="text-sm border border-slate-200 rounded-lg p-3">
+        <summary class="font-bold text-slate-900 cursor-pointer">🩺 音声の診断</summary>
+        <p class="text-xs text-slate-500 mt-2 leading-relaxed">音声が出ない時に、原因を調べるための情報です。APIキーの中身は表示・記録しません（設定済みかどうかだけ）。</p>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <button onclick="runDiagnostics()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">環境をチェック</button>
+          <button onclick="testBeep()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔔 テスト音（Audio要素）</button>
+          <button onclick="testBrowserVoice()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🗣 ブラウザ音声テスト</button>
+          <button onclick="previewVoice('A')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🎙 ElevenLabsテスト</button>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-600 mt-2"><input type="checkbox" id="dbgToastAll" onchange="dbgToastAll = this.checked"> 音声のエラーを毎回トーストで表示する</label>
+        <pre id="diagOut" class="hidden mt-2 text-[11px] leading-snug bg-slate-50 border border-slate-200 rounded p-2 whitespace-pre-wrap break-all"></pre>
+        <div class="flex items-center justify-between mt-2">
+          <span class="text-xs font-semibold text-slate-700">音声ログ（新しい順・最大200件）</span>
+          <span class="flex gap-2">
+            <button onclick="copyDiag()" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 font-semibold">コピー</button>
+            <button onclick="dbgLog.length = 0; renderDbgLog()" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 font-semibold">クリア</button>
+          </span>
+        </div>
+        <pre id="dbgLogOut" class="mt-1 max-h-48 overflow-y-auto text-[11px] leading-snug bg-slate-50 border border-slate-200 rounded p-2 whitespace-pre-wrap break-all">（まだ記録はありません）</pre>
+      </details>
+
       <div class="text-xs text-slate-500 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
         APIキーはこのブラウザ内にだけ保存され、他の人には共有されません。<br>
         アーティファクト上では外部APIへの通信が制限されるため、<b>Anthropic APIキーとElevenLabsは、このページをHTMLファイルとして保存し、ブラウザで直接開いた時に動作</b>します。使えない時は自動でアプリ内Claude／ブラウザ音声に切り替わります。
@@ -1762,6 +1783,113 @@
       return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    // ---- Speech diagnostics (in-memory only; never records API keys) ----
+    const dbgLog = [];
+    let dbgToastAll = false;
+    function errInfo(e) {
+      if (!e) return 'unknown';
+      if (typeof e === 'string') return e;
+      return (e.name || 'Error') + ': ' + (e.message || String(e));
+    }
+    function dbg(event, detail) {
+      const line = new Date().toISOString().slice(11, 23) + ' ' + event + (detail ? ' | ' + detail : '');
+      dbgLog.push(line);
+      if (dbgLog.length > 200) dbgLog.shift();
+      try { console.info('[english-chunks]', line); } catch (e) {}
+      renderDbgLog();
+    }
+    function dbgError(event, detail) {
+      dbg('⚠ ' + event, detail);
+      if (dbgToastAll) showToast('音声エラー: ' + event + (detail ? '（' + detail + '）' : ''));
+    }
+    function renderDbgLog() {
+      const el = document.getElementById('dbgLogOut');
+      if (el) el.textContent = dbgLog.length ? dbgLog.slice().reverse().join('\n') : '（まだ記録はありません）';
+    }
+    function isStandalone() {
+      try { if (window.matchMedia('(display-mode: standalone)').matches) return true; } catch (e) {}
+      return navigator.standalone === true;
+    }
+    function storageWritable() {
+      try { localStorage.setItem('native_chunks__probe', '1'); localStorage.removeItem('native_chunks__probe'); return true; } catch (e) { return errInfo(e); }
+    }
+    function diagnosticsText() {
+      const ss = 'speechSynthesis' in window ? window.speechSynthesis : null;
+      const voices = ss ? ss.getVoices() : [];
+      const enUS = voices.filter(v => /^en(-|_)US/i.test(v.lang));
+      let mp3 = '';
+      try { mp3 = document.createElement('audio').canPlayType('audio/mpeg') || '(空)'; } catch (e) { mp3 = errInfo(e); }
+      const ua = navigator.userActivation;
+      const rows = [
+        ['ホーム画面アプリ（standalone）', isStandalone()],
+        ['navigator.standalone', String(navigator.standalone)],
+        ['URL', location.protocol + '//' + location.host + location.pathname],
+        ['isSecureContext', window.isSecureContext],
+        ['オンライン', navigator.onLine],
+        ['localStorage 書き込み', storageWritable()],
+        ['音声エンジン設定', settings.tts],
+        ['ElevenLabs APIキー', settings.elKey ? '設定済み' : '未設定'],
+        ['ElevenLabs モデル', settings.elModel],
+        ['speechSynthesis', ss ? 'あり' : 'なし'],
+        ['声の数（全体 / en-US）', voices.length + ' / ' + enUS.length],
+        ['en-US の声', enUS.slice(0, 4).map(v => v.name + (v.localService ? '' : '[remote]')).join(', ') || '(なし)'],
+        ['speaking / pending / paused', ss ? [ss.speaking, ss.pending, ss.paused].join(' / ') : '-'],
+        ['Audio で mp3 再生可', mp3],
+        ['userActivation (isActive / hasBeenActive)', ua ? ua.isActive + ' / ' + ua.hasBeenActive : '(非対応)'],
+        ['visibilityState', document.visibilityState],
+        ['UserAgent', navigator.userAgent]
+      ];
+      const hints = [];
+      if (isStandalone() && settings.tts === 'elevenlabs' && !settings.elKey) hints.push('ホーム画面アプリはSafariと保存領域が別です。APIキーが未設定なので、ここで入れ直すかバックアップから復元してください。');
+      if (isStandalone() && settings.tts !== 'elevenlabs' && !settings.elKey) hints.push('ホーム画面アプリでは設定がSafariと共有されません。音声エンジンが「ブラウザ音声」になっています。');
+      if (ss && voices.length === 0) hints.push('声の一覧が空です。speechSynthesis が使えない／まだ読み込まれていない可能性があります。数秒後にもう一度チェックしてください。');
+      if (!ss) hints.push('この環境には speechSynthesis がありません。');
+      if (dbgLog.some(l => l.includes('NotAllowedError'))) hints.push('NotAllowedError が出ています。タップから再生までの間（通信待ち）にユーザー操作の有効期限が切れ、自動再生ブロックされた可能性があります。');
+      return rows.map(([k, v]) => k + ': ' + v).join('\n') + (hints.length ? '\n\n▼ ヒント\n- ' + hints.join('\n- ') : '');
+    }
+    function runDiagnostics() {
+      const out = document.getElementById('diagOut');
+      out.textContent = diagnosticsText();
+      out.classList.remove('hidden');
+      dbg('診断を実行', 'standalone=' + isStandalone());
+    }
+    function copyDiag() {
+      const text = '=== 環境 ===\n' + diagnosticsText() + '\n\n=== 音声ログ（古い順） ===\n' + dbgLog.join('\n');
+      const done = () => showToast('診断結果とログをコピーしました。');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(e => { dbgError('コピー失敗', errInfo(e)); fallbackCopy(text); });
+      } else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const out = document.getElementById('diagOut');
+      out.textContent = text; out.classList.remove('hidden');
+      showToast('自動コピーできませんでした。表示された内容を長押しでコピーしてください。');
+    }
+    // A short generated beep (WAV in a blob) to test plain <audio> playback without the network.
+    function testBeep() {
+      const rate = 22050, n = Math.floor(rate * 0.3);
+      const buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+      const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      str(36, 'data'); dv.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 880 * i / rate) * 8000 * (1 - i / n), true);
+      const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      playUrl(url, 'テスト音').finally(() => URL.revokeObjectURL(url));
+    }
+    function testBrowserVoice() {
+      stopAudio();
+      browserSpeak('This is a test of the browser voice.', 'A');
+    }
+    window.addEventListener('error', e => dbg('⚠ JSエラー', (e.message || '') + ' @' + (e.lineno || '?')));
+    window.addEventListener('unhandledrejection', e => dbg('⚠ 未処理のPromise拒否', errInfo(e.reason)));
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.addEventListener('voiceschanged', () => dbg('voiceschanged', '声の数=' + window.speechSynthesis.getVoices().length)); } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', () => dbg('visibilitychange', document.visibilityState));
+    dbg('起動', 'standalone=' + isStandalone() + ' tts=' + settings.tts + ' elKey=' + (settings.elKey ? '設定済み' : '未設定'));
+
     // ---- Speech (browser / ElevenLabs) ----
     const elCache = new Map();
     let currentAudio = null;
@@ -1772,21 +1900,37 @@
     }
     function browserSpeak(text, speaker) {
       return new Promise(resolve => {
-        if (!('speechSynthesis' in window)) return resolve();
+        if (!('speechSynthesis' in window)) { dbgError('speechSynthesis がありません'); return resolve(); }
+        const ss = window.speechSynthesis;
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'en-US';
         u.rate = 0.95;
-        const voices = window.speechSynthesis.getVoices().filter(v => /^en(-|_)US/i.test(v.lang));
+        const all = ss.getVoices();
+        const voices = all.filter(v => /^en(-|_)US/i.test(v.lang));
         if (voices.length) u.voice = speaker === 'B' && voices.length > 1 ? voices[1] : voices[0];
         if (speaker === 'B' && voices.length < 2) u.pitch = 0.8;
-        u.onend = resolve; u.onerror = resolve;
-        window.speechSynthesis.speak(u);
+        let started = false;
+        dbg('ブラウザ音声: speak', '声=' + (u.voice ? u.voice.name : '(既定)') + ' 声の数=' + all.length + '/' + voices.length + ' 文字数=' + text.length);
+        const watchdog = setTimeout(() => {
+          if (!started) dbgError('ブラウザ音声: 3秒たっても開始しません', 'speaking=' + ss.speaking + ' pending=' + ss.pending + ' paused=' + ss.paused);
+        }, 3000);
+        u.onstart = () => { started = true; dbg('ブラウザ音声: 開始'); };
+        u.onend = () => { clearTimeout(watchdog); dbg('ブラウザ音声: 終了'); resolve(); };
+        u.onerror = e => {
+          clearTimeout(watchdog);
+          if (e.error === 'interrupted' || e.error === 'canceled') dbg('ブラウザ音声: 中断', e.error);
+          else dbgError('ブラウザ音声: エラー', e.error || 'unknown');
+          resolve();
+        };
+        try { ss.speak(u); } catch (e) { clearTimeout(watchdog); dbgError('ブラウザ音声: speak() 例外', errInfo(e)); resolve(); }
       });
     }
     async function elevenTTS(text, speaker) {
       const voice = speaker === 'B' ? settings.elVoiceB : settings.elVoiceA;
       const key = voice + '|' + settings.elModel + '|' + text;
-      if (elCache.has(key)) return elCache.get(key);
+      if (elCache.has(key)) { dbg('ElevenLabs: キャッシュ使用', 'voice=' + voice); return elCache.get(key); }
+      const t0 = performance.now();
+      dbg('ElevenLabs: リクエスト', 'voice=' + voice + ' model=' + settings.elModel + ' 文字数=' + text.length);
       let r;
       try {
         r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
@@ -1795,30 +1939,55 @@
           body: JSON.stringify({ text, model_id: settings.elModel })
         });
       } catch (e) {
-        throw new Error('ElevenLabsに接続できません（アーティファクト上では外部通信が制限されます）。ブラウザ音声で再生します。');
+        dbgError('ElevenLabs: 通信失敗', errInfo(e) + ' online=' + navigator.onLine);
+        throw new Error('ElevenLabsに接続できません（' + errInfo(e) + '）。ブラウザ音声で再生します。');
       }
       if (!r.ok) {
+        let body = '';
+        try { body = (await r.text()).slice(0, 200); } catch (e) {}
+        dbgError('ElevenLabs: HTTP ' + r.status, body);
         const why = r.status === 401 ? 'APIキーが正しくありません' : r.status === 404 ? 'Voice IDが見つかりません' : r.status === 429 ? '利用上限に達しました' : 'エラー ' + r.status;
         throw new Error('ElevenLabs: ' + why + '。ブラウザ音声で再生します。');
       }
-      const url = URL.createObjectURL(await r.blob());
+      const blob = await r.blob();
+      dbg('ElevenLabs: 受信', Math.round(performance.now() - t0) + 'ms ' + blob.size + 'bytes ' + (blob.type || '(type空)'));
+      const url = URL.createObjectURL(blob);
       elCache.set(key, url);
       return url;
+    }
+    function playUrl(url, label) {
+      const audio = new Audio(url);
+      currentAudio = audio;
+      dbg(label + ': play()');
+      return new Promise(resolve => {
+        audio.onplaying = () => dbg(label + ': 再生開始');
+        audio.onended = () => { dbg(label + ': 終了'); resolve(); };
+        audio.onpause = () => { if (!audio.ended) dbg(label + ': 停止'); resolve(); };
+        audio.onerror = () => {
+          const me = audio.error;
+          dbgError(label + ': audio要素エラー', me ? 'code=' + me.code + ' ' + (me.message || '') : 'unknown');
+          resolve();
+        };
+        let p;
+        try { p = audio.play(); } catch (e) { dbgError(label + ': play() 例外', errInfo(e)); return resolve(); }
+        if (p && p.catch) p.catch(e => {
+          const ua = navigator.userActivation;
+          dbgError(label + ': play() 拒否', errInfo(e) + (ua ? ' userActivation.isActive=' + ua.isActive : ''));
+          resolve();
+        });
+      });
     }
     async function speakText(text, speaker) {
       stopAudio();
       if (settings.tts === 'elevenlabs' && settings.elKey) {
         try {
           const url = await elevenTTS(text, speaker);
-          const audio = new Audio(url);
-          currentAudio = audio;
-          return await new Promise(resolve => {
-            audio.onended = resolve; audio.onpause = resolve; audio.onerror = resolve;
-            audio.play().catch(resolve);
-          });
+          return await playUrl(url, 'ElevenLabs');
         } catch (e) {
           if (!elWarned) { showToast(e.message); elWarned = true; }
         }
+      } else if (settings.tts === 'elevenlabs') {
+        dbg('ElevenLabs: APIキー未設定のためブラウザ音声を使用');
       }
       return browserSpeak(text, speaker);
     }

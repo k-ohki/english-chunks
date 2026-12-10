@@ -335,7 +335,7 @@
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="ttsEngine" id="ttsBrowser" value="browser"> <span><b>ブラウザ音声</b>（無料）</span></label>
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="ttsEngine" id="ttsEleven" value="elevenlabs"> <span><b>ElevenLabs</b>（高品質）</span></label>
         <div class="pl-6 space-y-2">
-          <input id="setElKey" type="password" autocomplete="off" placeholder="ElevenLabs APIキー" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
+          <input id="setElKey" oninput="if (this.value.trim()) document.getElementById('ttsEleven').checked = true" type="password" autocomplete="off" placeholder="ElevenLabs APIキー" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
           <div class="space-y-3 pt-1">
             <div>
               <label for="setElVoiceASel" class="text-xs font-semibold text-sky-800">話者A の声</label>
@@ -1626,6 +1626,10 @@
       30: [["At the end of the day, it's your decision.", "結局のところ、決めるのは君だよ。"], ["At the end of the day, we all want the same thing.", "最終的には、みんな同じことを望んでるんだよ。"]]
     };
     chunksData.forEach(c => { if (!c.more) c.more = (moreExamples[c.id] || []).map(([en, ja]) => ({ en, ja })); });
+    function speakPattern(id) {
+      const item = chunksData.find(c => c.id === id);
+      if (item) speakText(item.pattern.replace(/~|\.\.\./g, ''));
+    }
     function allExamples(item) { return [{ en: item.exEn, ja: item.exJa }, ...item.more]; }
     function speakEx(id, idx) {
       const item = chunksData.find(c => c.id === id);
@@ -1682,6 +1686,7 @@
       settings = readSettingsForm();
       if (settings.genEngine === 'anthropic' && !settings.anthropicKey) showToast('Anthropic APIキーが空のため、アプリ内Claudeを使います。');
       if (settings.tts === 'elevenlabs' && !settings.elKey) showToast('ElevenLabsのAPIキーが空のため、ブラウザ音声を使います。');
+      if (settings.tts !== 'elevenlabs' && settings.elKey) showToast('音声が「ブラウザ音声」になっています。ElevenLabsで再生するには「ElevenLabs」を選んで保存してください。');
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
       elWarned = false;
       closeSettings();
@@ -1766,11 +1771,9 @@
     function previewVoice(sp) {
       const form = readSettingsForm();
       if (!form.elKey) { showToast('ElevenLabsのAPIキーを入力すると試聴できます。'); return; }
-      const prev = settings;
-      settings = { ...form, tts: 'elevenlabs' };
       elWarned = false;
       const line = sp === 'A' ? "Hi! I'd say this is a great way to practice English." : "Sounds good to me. Let me know when you're free!";
-      speakText(line, sp).finally(() => { settings = prev; });
+      speakText(line, sp, { ...form, tts: 'elevenlabs' });
     }
 
     let toastTimer = null;
@@ -1866,16 +1869,20 @@
       showToast('自動コピーできませんでした。表示された内容を長押しでコピーしてください。');
     }
     // A short generated beep (WAV in a blob) to test plain <audio> playback without the network.
-    function testBeep() {
-      const rate = 22050, n = Math.floor(rate * 0.3);
+    function makeWavUrl(seconds, freq, amp) {
+      const rate = 22050, n = Math.floor(rate * seconds);
       const buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
       const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
       str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
       dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
       dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
       str(36, 'data'); dv.setUint32(40, n * 2, true);
-      for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 880 * i / rate) * 8000 * (1 - i / n), true);
-      const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.sin(2 * Math.PI * freq * i / rate) * amp * (1 - i / n), true);
+      return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    }
+    function testBeep() {
+      stopAudio();
+      const url = makeWavUrl(0.3, 880, 8000);
       playUrl(url, 'テスト音').finally(() => URL.revokeObjectURL(url));
     }
     function testBrowserVoice() {
@@ -1892,12 +1899,35 @@
 
     // ---- Speech (browser / ElevenLabs) ----
     const elCache = new Map();
-    let currentAudio = null;
+    const ttsAudio = new Audio();
+    ttsAudio.preload = 'auto';
+    let playSeq = 0, playDone = null, audioUnlocked = false, silentUrl = null;
     let elWarned = false;
+    function finishPlay() { if (playDone) { const f = playDone; playDone = null; f(); } }
     function stopAudio() {
-      if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+      playSeq++;
+      finishPlay();
+      try { ttsAudio.pause(); } catch (e) {}
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     }
+    // iOS only lets an <audio> element play without a tap once it has been played during a tap.
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      if (!silentUrl) silentUrl = makeWavUrl(0.05, 440, 0);
+      if (!playDone) ttsAudio.src = silentUrl;
+      let p;
+      try { p = ttsAudio.play(); } catch (e) { audioUnlocked = false; dbg('Audio: 解錠失敗', errInfo(e)); return; }
+      if (p && p.then) p.then(() => {
+        dbg('Audio: 解錠OK');
+        if (ttsAudio.src === silentUrl) ttsAudio.pause();
+      }).catch(e => {
+        if (e && e.name === 'AbortError') { dbg('Audio: 解錠（再生へ移行）'); return; }
+        audioUnlocked = false; dbg('Audio: 解錠失敗', errInfo(e));
+      });
+    }
+    document.addEventListener('touchend', unlockAudio, true);
+    document.addEventListener('click', unlockAudio, true);
     function browserSpeak(text, speaker) {
       return new Promise(resolve => {
         if (!('speechSynthesis' in window)) { dbgError('speechSynthesis がありません'); return resolve(); }
@@ -1925,28 +1955,33 @@
         try { ss.speak(u); } catch (e) { clearTimeout(watchdog); dbgError('ブラウザ音声: speak() 例外', errInfo(e)); resolve(); }
       });
     }
-    async function elevenTTS(text, speaker) {
-      const voice = speaker === 'B' ? settings.elVoiceB : settings.elVoiceA;
-      const key = voice + '|' + settings.elModel + '|' + text;
+    async function elevenTTS(text, speaker, cfg) {
+      const voice = speaker === 'B' ? cfg.elVoiceB : cfg.elVoiceA;
+      const key = voice + '|' + cfg.elModel + '|' + text;
       if (elCache.has(key)) { dbg('ElevenLabs: キャッシュ使用', 'voice=' + voice); return elCache.get(key); }
       const t0 = performance.now();
-      dbg('ElevenLabs: リクエスト', 'voice=' + voice + ' model=' + settings.elModel + ' 文字数=' + text.length);
+      dbg('ElevenLabs: リクエスト', 'voice=' + voice + ' model=' + cfg.elModel + ' 文字数=' + text.length);
       let r;
       try {
         r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
           method: 'POST',
-          headers: { 'xi-api-key': settings.elKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
-          body: JSON.stringify({ text, model_id: settings.elModel })
+          headers: { 'xi-api-key': cfg.elKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+          body: JSON.stringify({ text, model_id: cfg.elModel })
         });
       } catch (e) {
         dbgError('ElevenLabs: 通信失敗', errInfo(e) + ' online=' + navigator.onLine);
         throw new Error('ElevenLabsに接続できません（' + errInfo(e) + '）。ブラウザ音声で再生します。');
       }
       if (!r.ok) {
-        let body = '';
-        try { body = (await r.text()).slice(0, 200); } catch (e) {}
-        dbgError('ElevenLabs: HTTP ' + r.status, body);
-        const why = r.status === 401 ? 'APIキーが正しくありません' : r.status === 404 ? 'Voice IDが見つかりません' : r.status === 429 ? '利用上限に達しました' : 'エラー ' + r.status;
+        let body = '', detail = {};
+        try { body = await r.text(); } catch (e) {}
+        try { detail = (JSON.parse(body) || {}).detail || {}; } catch (e) {}
+        dbgError('ElevenLabs: HTTP ' + r.status, body.slice(0, 300));
+        const why = r.status === 401 ? 'APIキーが正しくありません'
+          : r.status === 402 && detail.code === 'paid_plan_required' ? 'この声（' + voice + '）は無料プランではAPIから使えません。⚙️設定の「アカウントの声一覧を取得」で自分のアカウントの声を選び、試聴してから保存してください'
+          : r.status === 402 ? '支払いが必要です（' + (detail.message || detail.code || 'payment_required') + '）'
+          : r.status === 404 ? 'Voice IDが見つかりません' : r.status === 429 ? '利用上限に達しました'
+          : 'エラー ' + r.status + (detail.message ? '（' + detail.message + '）' : '');
         throw new Error('ElevenLabs: ' + why + '。ブラウザ音声で再生します。');
       }
       const blob = await r.blob();
@@ -1956,38 +1991,50 @@
       return url;
     }
     function playUrl(url, label) {
-      const audio = new Audio(url);
-      currentAudio = audio;
-      dbg(label + ': play()');
+      const audio = ttsAudio;
+      const seq = ++playSeq;
+      const mine = () => seq === playSeq;
+      dbg(label + ': play()', 'unlocked=' + audioUnlocked);
       return new Promise(resolve => {
-        audio.onplaying = () => dbg(label + ': 再生開始');
-        audio.onended = () => { dbg(label + ': 終了'); resolve(); };
-        audio.onpause = () => { if (!audio.ended) dbg(label + ': 停止'); resolve(); };
+        playDone = resolve;
+        audio.onplaying = () => { if (mine()) dbg(label + ': 再生開始'); };
+        audio.onended = () => { if (mine()) { dbg(label + ': 終了'); finishPlay(); } };
+        // A stale pause from stopAudio() arrives after the new play() started (paused === false): ignore it.
+        audio.onpause = () => { if (mine() && audio.paused && !audio.ended) { dbg(label + ': 停止'); finishPlay(); } };
         audio.onerror = () => {
+          if (!mine()) return;
           const me = audio.error;
           dbgError(label + ': audio要素エラー', me ? 'code=' + me.code + ' ' + (me.message || '') : 'unknown');
-          resolve();
+          finishPlay();
         };
+        audio.src = url;
         let p;
-        try { p = audio.play(); } catch (e) { dbgError(label + ': play() 例外', errInfo(e)); return resolve(); }
+        try { p = audio.play(); } catch (e) { dbgError(label + ': play() 例外', errInfo(e)); return finishPlay(); }
         if (p && p.catch) p.catch(e => {
+          if (!mine()) return;
           const ua = navigator.userActivation;
           dbgError(label + ': play() 拒否', errInfo(e) + (ua ? ' userActivation.isActive=' + ua.isActive : ''));
-          resolve();
+          if (e && e.name === 'NotAllowedError') showToast('再生がブロックされました。もう一度🔊をタップしてください。');
+          finishPlay();
         });
       });
     }
-    async function speakText(text, speaker) {
+    async function speakText(text, speaker, override) {
+      const cfg = override || settings;
       stopAudio();
-      if (settings.tts === 'elevenlabs' && settings.elKey) {
+      const seq = playSeq;
+      if (cfg.tts === 'elevenlabs' && cfg.elKey) {
         try {
-          const url = await elevenTTS(text, speaker);
+          const url = await elevenTTS(text, speaker, cfg);
+          if (seq !== playSeq) { dbg('ElevenLabs: 受信中に停止されたため再生しません'); return; }
           return await playUrl(url, 'ElevenLabs');
         } catch (e) {
           if (!elWarned) { showToast(e.message); elWarned = true; }
         }
-      } else if (settings.tts === 'elevenlabs') {
+      } else if (cfg.tts === 'elevenlabs') {
         dbg('ElevenLabs: APIキー未設定のためブラウザ音声を使用');
+      } else {
+        dbg('ブラウザ音声を使用', 'tts=' + cfg.tts + ' elKey=' + (cfg.elKey ? '設定済み' : '未設定'));
       }
       return browserSpeak(text, speaker);
     }
@@ -2088,7 +2135,7 @@
                   <h3 class="text-lg font-extrabold text-slate-900">${item.pattern}</h3>
                   <p class="text-sm font-bold text-brand-700 mt-0.5">${item.meaning}</p>
                 </div>
-                <button onclick="speakText('${item.pattern.replace(/~|\.\.\./g, '')}')" title="発音を聞く" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-slate-100 text-sm">
+                <button onclick="speakPattern(${item.id})" title="発音を聞く" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-slate-100 text-sm">
                   🔊
                 </button>
               </div>

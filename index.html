@@ -335,7 +335,7 @@
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="ttsEngine" id="ttsBrowser" value="browser"> <span><b>ブラウザ音声</b>（無料）</span></label>
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="ttsEngine" id="ttsEleven" value="elevenlabs"> <span><b>ElevenLabs</b>（高品質）</span></label>
         <div class="pl-6 space-y-2">
-          <input id="setElKey" oninput="if (this.value.trim()) document.getElementById('ttsEleven').checked = true" type="password" autocomplete="off" placeholder="ElevenLabs APIキー" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
+          <input id="setElKey" type="password" autocomplete="off" placeholder="ElevenLabs APIキー" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 font-mono">
           <div class="space-y-3 pt-1">
             <div>
               <label for="setElVoiceASel" class="text-xs font-semibold text-sky-800">話者A の声</label>
@@ -357,6 +357,7 @@
               <button onclick="fetchVoices()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔄 アカウントの声一覧を取得</button>
               <span id="elVoicesStatus" class="text-xs text-slate-500">自分で作った声やライブラリで追加した声も選べます</span>
             </div>
+            <div id="elVoiceLegend" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2 leading-relaxed"></div>
           </div>
           <label class="text-xs text-slate-500 block">モデル<input id="setElModel" type="text" class="w-full mt-1 px-2 py-1.5 text-xs rounded-lg border border-slate-300 font-mono"></label>
         </div>
@@ -392,6 +393,26 @@
           <button onclick="testBeep()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔔 テスト音（Audio要素）</button>
           <button onclick="testBrowserVoice()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🗣 ブラウザ音声テスト</button>
           <button onclick="previewVoice('A')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🎙 ElevenLabsテスト</button>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
+          <div class="text-xs font-bold text-slate-800">任意の文・声で再生</div>
+          <textarea id="dbgText" rows="2" class="w-full px-2 py-1.5 text-sm rounded-lg border border-slate-300">I can't wait to see you this weekend.</textarea>
+          <div class="flex gap-2">
+            <select id="dbgEngine" class="px-2 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+              <option value="elevenlabs">ElevenLabs</option>
+              <option value="browser">ブラウザ音声</option>
+            </select>
+            <select id="dbgVoiceSel" class="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-lg border border-slate-300 bg-white"></select>
+          </div>
+          <input id="dbgVoiceId" type="text" placeholder="Voice IDを直接入力（入力すると上の選択より優先）" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 font-mono">
+          <input id="dbgModel" type="text" placeholder="モデル（空欄なら設定のモデル）" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 font-mono">
+          <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" id="dbgNoCache" checked> キャッシュを使わない（毎回ElevenLabsに問い合わせる）</label>
+          <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" id="dbgNoFallback" checked> 失敗してもブラウザ音声に切り替えない</label>
+          <div class="flex gap-2">
+            <button onclick="dbgPlay()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">▶ 再生</button>
+            <button onclick="stopAudio()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">■ 停止</button>
+          </div>
+          <p class="text-xs text-slate-500">APIキーは設定画面に入力中の値を使います（保存しなくても試せます）。結果は声の一覧の ✅／⛔ に反映されます。</p>
         </div>
         <label class="flex items-center gap-2 text-xs text-slate-600 mt-2"><input type="checkbox" id="dbgToastAll" onchange="dbgToastAll = this.checked"> 音声のエラーを毎回トーストで表示する</label>
         <pre id="diagOut" class="hidden mt-2 text-[11px] leading-snug bg-slate-50 border border-slate-200 rounded p-2 whitespace-pre-wrap break-all"></pre>
@@ -1716,29 +1737,71 @@
       ['N2lVS1w4EtoT3dr4eOWO', 'Callum', '男性・イギリス系・ハスキー'],
       ['IKne3meq5aSn9XLyUdCD', 'Charlie', '男性・オーストラリア・カジュアル']
     ];
+    // Per-voice results of real requests (ok / 402) and the account's plan tier. Never stores keys.
+    const VOICE_STATUS_KEY = 'native_chunks_el_voice_status';
+    let voiceStatus = {};
+    try { voiceStatus = JSON.parse(localStorage.getItem(VOICE_STATUS_KEY) || '{}') || {}; } catch (e) {}
+    if (!voiceStatus.voices) voiceStatus.voices = {};
+    function saveVoiceStatus() { try { localStorage.setItem(VOICE_STATUS_KEY, JSON.stringify(voiceStatus)); } catch (e) {} }
+    function recordVoiceResult(id, ok, code) {
+      voiceStatus.voices[id] = { ok, code: code || '', at: new Date().toISOString() };
+      saveVoiceStatus();
+      if (!document.getElementById('settingsModal').classList.contains('hidden')) populateVoiceSelects();
+    }
+    function isFreeTier() { return !voiceStatus.tier || voiceStatus.tier === 'free'; }
+    // Returns [mark, explanation]. Marks from a real request win over guesses from voice metadata.
+    function voiceUsability(id) {
+      const t = voiceStatus.voices[id];
+      if (t && t.ok) return ['✅', '再生できた（確認済み）'];
+      if (t && !t.ok) return ['⛔', '使えない（' + (t.code || '402') + ' を確認）'];
+      if (!isFreeTier()) return ['', ''];
+      const v = accountVoices.find(x => x.id === id);
+      if (v && v.owner) return ['🆓', '自分で作った声（無料で使える見込み）'];
+      if (v && v.paidOnly) return ['💰', '有料プランのみの見込み'];
+      return ['❔', '未確認'];
+    }
+    function voiceOption(id, name, desc) {
+      const [mark] = voiceUsability(id);
+      return `<option value="${escapeHtml(id)}">${mark ? mark + ' ' : ''}${escapeHtml(name)}${desc ? '（' + escapeHtml(desc) + '）' : ''}</option>`;
+    }
+    function voiceOptionsHtml() {
+      const presetIds = new Set(EL_PRESETS.map(v => v[0]));
+      const mine = accountVoices.filter(v => !presetIds.has(v.id));
+      let html = '';
+      if (mine.length) html += '<optgroup label="あなたのアカウント">' + mine.map(v => voiceOption(v.id, v.name, v.desc)).join('') + '</optgroup>';
+      html += '<optgroup label="定番の声（ElevenLabs標準）">' + EL_PRESETS.map(([id, name, desc]) => voiceOption(id, name, desc)).join('') + '</optgroup>';
+      return html;
+    }
+    function renderVoiceLegend() {
+      const el = document.getElementById('elVoiceLegend');
+      const plan = voiceStatus.tier ? 'プラン: ' + voiceStatus.tier : 'プラン: 未取得（「アカウントの声一覧を取得」で確認できます）';
+      if (!isFreeTier()) { el.textContent = plan + '。有料プランでは基本的にどの声も使えます。✅／⛔ は実際に再生した結果です。'; return; }
+      el.innerHTML = escapeHtml(plan) + '<br>無料プランでは、APIから使える声が限られます。<br>'
+        + '✅ 再生できた（確認済み） ⛔ 使えなかった（402など） 🆓 自分で作った声：使える見込み 💰 ライブラリ／旧標準の声：有料プランのみの見込み ❔ 未確認<br>'
+        + '見込みはElevenLabsの声の情報からの推測です。確実なのは ✅／⛔ です（試聴や診断の再生で記録されます）。';
+    }
     function loadAccountVoices() {
       try { return JSON.parse(localStorage.getItem('native_chunks_el_voices') || '[]'); } catch (e) { return []; }
     }
     let accountVoices = loadAccountVoices();
 
+    // Rebuilds the lists only; the selected voice always stays what the user chose.
     function populateVoiceSelects() {
+      const base = voiceOptionsHtml();
       ['A', 'B'].forEach(sp => {
         const sel = document.getElementById('setElVoice' + sp + 'Sel');
         const input = document.getElementById('setElVoice' + sp);
         const current = input.value.trim();
-        const presetIds = new Set(EL_PRESETS.map(v => v[0]));
-        const mine = accountVoices.filter(v => !presetIds.has(v.id));
-        let html = '';
-        if (mine.length) {
-          html += '<optgroup label="あなたのアカウント">' + mine.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)}${v.desc ? '（' + escapeHtml(v.desc) + '）' : ''}</option>`).join('') + '</optgroup>';
-        }
-        html += '<optgroup label="定番の声">' + EL_PRESETS.map(([id, name, desc]) => `<option value="${id}">${name}（${desc}）</option>`).join('') + '</optgroup>';
-        html += '<option value="__custom">その他（Voice IDを直接入力）</option>';
-        sel.innerHTML = html;
+        sel.innerHTML = base + '<option value="__custom">その他（Voice IDを直接入力）</option>';
         const known = [...sel.options].some(o => o.value === current);
         sel.value = known ? current : '__custom';
         input.classList.toggle('hidden', known);
       });
+      const dsel = document.getElementById('dbgVoiceSel');
+      const prev = dsel.value || document.getElementById('setElVoiceA').value.trim();
+      dsel.innerHTML = base;
+      if ([...dsel.options].some(o => o.value === prev)) dsel.value = prev;
+      renderVoiceLegend();
     }
     function onVoiceSel(sp) {
       const sel = document.getElementById('setElVoice' + sp + 'Sel');
@@ -1759,8 +1822,21 @@
         const j = await r.json();
         accountVoices = (j.voices || []).map(v => {
           const l = v.labels || {};
-          return { id: v.voice_id, name: v.name, desc: [l.gender, l.accent, l.age, l.description].filter(Boolean).join(' / ') };
+          const sh = v.sharing || {};
+          const owner = v.is_owner === true || v.category === 'cloned' || v.category === 'generated';
+          const paidOnly = !owner && (sh.free_users_allowed === false || v.category === 'professional' || (v.category === 'premade' && v.is_legacy === true));
+          return {
+            id: v.voice_id, name: v.name, desc: [l.gender, l.accent, l.age, l.description].filter(Boolean).join(' / '),
+            category: v.category || '', owner, paidOnly, legacy: v.is_legacy === true,
+            tiers: Array.isArray(v.available_for_tiers) ? v.available_for_tiers : []
+          };
         });
+        dbg('声一覧を取得', accountVoices.length + '件 ' + accountVoices.map(v => v.name + '[' + v.category + (v.legacy ? ',legacy' : '') + (v.owner ? ',owner' : '') + ']').join(' '));
+        try {
+          const rs = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key } });
+          if (rs.ok) { voiceStatus.tier = (await rs.json()).tier || ''; saveVoiceStatus(); dbg('プラン', voiceStatus.tier); }
+          else dbg('プランを取得できません', 'HTTP ' + rs.status + '（APIキーに user_read 権限がない場合など）');
+        } catch (e) { dbg('プランを取得できません', errInfo(e)); }
         try { localStorage.setItem('native_chunks_el_voices', JSON.stringify(accountVoices)); } catch (e) {}
         populateVoiceSelects();
         status.textContent = `${accountVoices.length}件の声を読み込みました。`;
@@ -1773,7 +1849,23 @@
       if (!form.elKey) { showToast('ElevenLabsのAPIキーを入力すると試聴できます。'); return; }
       elWarned = false;
       const line = sp === 'A' ? "Hi! I'd say this is a great way to practice English." : "Sounds good to me. Let me know when you're free!";
-      speakText(line, sp, { ...form, tts: 'elevenlabs' });
+      speakText(line, sp, { ...form, tts: 'elevenlabs', noCache: true });
+    }
+    function dbgPlay() {
+      const form = readSettingsForm();
+      const engine = document.getElementById('dbgEngine').value;
+      const text = document.getElementById('dbgText').value.trim();
+      if (!text) { showToast('再生する文を入力してください。'); return; }
+      const voice = document.getElementById('dbgVoiceId').value.trim() || document.getElementById('dbgVoiceSel').value;
+      const model = document.getElementById('dbgModel').value.trim() || form.elModel;
+      if (engine === 'elevenlabs' && !form.elKey) { showToast('設定画面にElevenLabsのAPIキーを入力してください。'); return; }
+      elWarned = false;
+      dbg('診断の再生', 'engine=' + engine + (engine === 'elevenlabs' ? ' voice=' + voice + ' model=' + model : ''));
+      speakText(text, 'A', {
+        ...form, tts: engine, elVoiceA: voice, elModel: model,
+        noCache: document.getElementById('dbgNoCache').checked,
+        noFallback: document.getElementById('dbgNoFallback').checked
+      });
     }
 
     let toastTimer = null;
@@ -1833,6 +1925,9 @@
         ['音声エンジン設定', settings.tts],
         ['ElevenLabs APIキー', settings.elKey ? '設定済み' : '未設定'],
         ['ElevenLabs モデル', settings.elModel],
+        ['ElevenLabs プラン', voiceStatus.tier || '未取得'],
+        ['話者A の声', settings.elVoiceA + ' ' + voiceUsability(settings.elVoiceA).join(' ')],
+        ['話者B の声', settings.elVoiceB + ' ' + voiceUsability(settings.elVoiceB).join(' ')],
         ['speechSynthesis', ss ? 'あり' : 'なし'],
         ['声の数（全体 / en-US）', voices.length + ' / ' + enUS.length],
         ['en-US の声', enUS.slice(0, 4).map(v => v.name + (v.localService ? '' : '[remote]')).join(', ') || '(なし)'],
@@ -1958,7 +2053,7 @@
     async function elevenTTS(text, speaker, cfg) {
       const voice = speaker === 'B' ? cfg.elVoiceB : cfg.elVoiceA;
       const key = voice + '|' + cfg.elModel + '|' + text;
-      if (elCache.has(key)) { dbg('ElevenLabs: キャッシュ使用', 'voice=' + voice); return elCache.get(key); }
+      if (!cfg.noCache && elCache.has(key)) { dbg('ElevenLabs: キャッシュ使用', 'voice=' + voice); return elCache.get(key); }
       const t0 = performance.now();
       dbg('ElevenLabs: リクエスト', 'voice=' + voice + ' model=' + cfg.elModel + ' 文字数=' + text.length);
       let r;
@@ -1977,6 +2072,7 @@
         try { body = await r.text(); } catch (e) {}
         try { detail = (JSON.parse(body) || {}).detail || {}; } catch (e) {}
         dbgError('ElevenLabs: HTTP ' + r.status, body.slice(0, 300));
+        if (r.status === 402) recordVoiceResult(voice, false, (r.status + ' ' + (detail.code || '')).trim());
         const why = r.status === 401 ? 'APIキーが正しくありません'
           : r.status === 402 && detail.code === 'paid_plan_required' ? 'この声（' + voice + '）は無料プランではAPIから使えません。⚙️設定の「アカウントの声一覧を取得」で自分のアカウントの声を選び、試聴してから保存してください'
           : r.status === 402 ? '支払いが必要です（' + (detail.message || detail.code || 'payment_required') + '）'
@@ -1985,6 +2081,7 @@
         throw new Error('ElevenLabs: ' + why + '。ブラウザ音声で再生します。');
       }
       const blob = await r.blob();
+      recordVoiceResult(voice, true);
       dbg('ElevenLabs: 受信', Math.round(performance.now() - t0) + 'ms ' + blob.size + 'bytes ' + (blob.type || '(type空)'));
       const url = URL.createObjectURL(blob);
       elCache.set(key, url);
@@ -2029,7 +2126,8 @@
           if (seq !== playSeq) { dbg('ElevenLabs: 受信中に停止されたため再生しません'); return; }
           return await playUrl(url, 'ElevenLabs');
         } catch (e) {
-          if (!elWarned) { showToast(e.message); elWarned = true; }
+          if (!elWarned) { showToast(cfg.noFallback ? e.message.replace('ブラウザ音声で再生します。', '') : e.message); elWarned = true; }
+          if (cfg.noFallback) return;
         }
       } else if (cfg.tts === 'elevenlabs') {
         dbg('ElevenLabs: APIキー未設定のためブラウザ音声を使用');
@@ -2578,7 +2676,7 @@ Reply with ONLY a JSON object of this shape:
     }
 
     // ---- Data backup / restore ----
-    const STORAGE_KEYS = ['native_chunks_mastered', 'native_chunks_mode', 'native_chunks_selected', 'native_chunks_settings', 'native_chunks_el_voices'];
+    const STORAGE_KEYS = ['native_chunks_mastered', 'native_chunks_mode', 'native_chunks_selected', 'native_chunks_settings', 'native_chunks_el_voices', 'native_chunks_el_voice_status'];
 
     function exportData() {
       const data = {};

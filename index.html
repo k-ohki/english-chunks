@@ -234,7 +234,7 @@
             <div id="quizFeedbackTitle" class="font-bold flex items-center gap-1.5"></div>
             <div id="quizFeedbackNote" class="text-xs text-slate-600 leading-relaxed"></div>
             <div class="flex justify-end pt-1">
-              <button onclick="nextQuizQuestion()" class="px-4 py-1.5 bg-slate-900 text-white text-xs font-bold rounded-lg hover:bg-slate-800">
+              <button onclick="nextQuizQuestion()" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg">
                 次の問題へ ➔
               </button>
             </div>
@@ -371,7 +371,7 @@
           <button id="persistBtn" onclick="requestPersist()" class="hidden px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔒 消えないように保護する</button>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button onclick="exportData()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white hover:bg-slate-800 font-semibold">⬇ バックアップを保存</button>
+          <button onclick="exportData()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">⬇ バックアップを保存</button>
           <button onclick="document.getElementById('importFile').click()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">⬆ バックアップから復元</button>
           <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importData(this)">
         </div>
@@ -389,7 +389,7 @@
         <summary class="font-bold text-slate-900 cursor-pointer">🩺 音声の診断</summary>
         <p class="text-xs text-slate-500 mt-2 leading-relaxed">音声が出ない時に、原因を調べるための情報です。APIキーの中身は表示・記録しません（設定済みかどうかだけ）。</p>
         <div class="flex flex-wrap gap-2 mt-2">
-          <button onclick="runDiagnostics()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">環境をチェック</button>
+          <button onclick="runDiagnostics()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">環境をチェック</button>
           <button onclick="testBeep()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🔔 テスト音（Audio要素）</button>
           <button onclick="testBrowserVoice()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🗣 ブラウザ音声テスト</button>
           <button onclick="previewVoice('A')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">🎙 ElevenLabsテスト</button>
@@ -409,7 +409,7 @@
           <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" id="dbgNoCache" checked> キャッシュを使わない（毎回ElevenLabsに問い合わせる）</label>
           <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" id="dbgNoFallback" checked> 失敗してもブラウザ音声に切り替えない</label>
           <div class="flex gap-2">
-            <button onclick="dbgPlay()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white font-semibold">▶ 再生</button>
+            <button onclick="dbgPlay()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">▶ 再生</button>
             <button onclick="stopAudio()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">■ 停止</button>
           </div>
           <p class="text-xs text-slate-500">APIキーは設定画面に入力中の値を使います（保存しなくても試せます）。結果は声の一覧の ✅／⛔ に反映されます。</p>
@@ -2643,7 +2643,7 @@ Reply with ONLY a JSON object of this shape:
               <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">B：${escapeHtml(sp.B || 'B')}</span>
             </div>
             <div class="flex flex-wrap gap-2 pt-1">
-              <button onclick="playAll()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800">▶ 全部再生</button>
+              <button onclick="playAll()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">▶ 全部再生</button>
               <button onclick="stopAll()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">■ 停止</button>
               <button onclick="toggleJa()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">日本語訳 表示/非表示</button>
               <button onclick="generateDialog()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-brand-50 text-brand-700 border border-brand-200 hover:bg-brand-100">🔄 別の会話を作る</button>
